@@ -175,7 +175,7 @@ export default function useRangeValue<ValueType extends DateType[], DateType ext
   isInvalidateDate: (date: DateType, info?: { from?: DateType; activeIndex: number }) => boolean,
 ): [
   /** Trigger `onChange` by check `disabledDate` */
-  flushSubmit: (index: number, needTriggerChange: boolean) => void,
+  flushSubmit: (index: number, needTriggerChange: boolean) => boolean,
   /** Trigger `onChange` directly without check `disabledDate` */
   triggerSubmitChange: (value: ValueType) => boolean,
   /** Reset calendar and submit values back to the committed value */
@@ -300,8 +300,10 @@ export default function useRangeValue<ValueType extends DateType[], DateType ext
     setSubmitValue(nextSubmitValue);
 
     if (needTriggerChange) {
-      triggerSubmit();
+      return triggerSubmit();
     }
+
+    return true;
   });
 
   const resetValue = useEvent((index?: number) => {

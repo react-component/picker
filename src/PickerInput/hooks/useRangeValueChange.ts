@@ -41,10 +41,11 @@ export type GetCalendarValue<FieldValue> = () => readonly (FieldValue | null | u
 export type TriggerCalendarChange<FieldValue> = (index: number, value: FieldValue) => void;
 
 /**
- * Flush one field and optionally emit the final change.
+ * Flush one field and optionally emit the final change. Returns whether the
+ * final change passed validation (always `true` when none was requested).
  * 提交一个 field，并按需触发最终 change。
  */
-export type FlushSubmit = (index: number, needTriggerChange: boolean) => void;
+export type FlushSubmit = (index: number, needTriggerChange: boolean) => boolean;
 
 /**
  * Reset one field, or all fields when index is omitted.
@@ -83,7 +84,9 @@ interface TriggeredField {
  * Index transitions also expose whether focus must follow the next field.
  * Confirm-like operations and a popup close following a panel operation
  * switch focus strongly. A popup close following input, Tab and an actual
- * field focus switch only update the expected index.
+ * field focus switch only update the expected index, except that a popup close
+ * following input finishes the round when every other field already has a
+ * value or allows empty.
  * index 切换还会同步给出是否必须跟随聚焦下一个 field。确认类操作，以及面板
  * 操作后的 popup 关闭使用强切换；input 后的 popup 关闭、Tab 与真实 field
  * 聚焦切换只更新预期 index。
@@ -112,8 +115,11 @@ interface TriggeredField {
  *   仅在无需确认时推进；`keyboard-submit-weak` 只做局部提交而不推进；
  *   `keyboard-submit` 与 `confirm` 仅在有值或允许空值时推进。
  * - `popupClose` finishes an untouched interaction. Without confirmation it
- *   submits a valid field; with confirmation it submits only after every field
- *   has participated, otherwise it resets all temporary values. A modified
+ *   submits a valid field, and after input it also finishes the round when
+ *   every other field has a value or allows empty, so typing one end of a
+ *   filled range is committed; if that final submit is rejected, all temporary
+ *   values are reset. With confirmation it submits only after every field has
+ *   participated, otherwise it resets all temporary values. A modified
  *   allow-empty field is reset before the final submit.
  *   `popupClose` 会直接结束未修改的交互。无需确认时提交有效 field；需要确认时
  *   仅在所有 field 都参与过后提交，否则重置全部临时值。当前 field 已修改且
@@ -220,19 +226,50 @@ export default function useRangeValueChange<FieldValue = unknown>(
   // Index and focus transitions are handled by the resolved action.
   // 提交当前 field，并返回本轮是否已经完成。index 与焦点切换由解析后的
   // action 负责。
-  const submitField = (index: number) => {
+  const submitField = (index: number, finish = false) => {
     recordTriggeredField(index);
 
-    // Trigger final change after every field has participated once.
+    // Trigger final change after every field has participated once, or when
+    // the caller ends the interaction early (see `canFinishEarly`).
     // 所有 field 都参与过一次后，触发最终 change。
-    const allFieldsTriggered = triggeredFieldsRef.current.length >= fieldCount;
-    flushSubmit(index, allFieldsTriggered);
+    const everyFieldTriggered = triggeredFieldsRef.current.length >= fieldCount;
+    const finishedEarly = finish && !everyFieldTriggered;
+    const allFieldsTriggered = finishedEarly || everyFieldTriggered;
+    const passed = flushSubmit(index, allFieldsTriggered);
 
     if (allFieldsTriggered) {
+      // A rejected early finish must not leave the typed text on screen while
+      // the committed value is unchanged.
+      if (finishedEarly && !passed) {
+        resetValue();
+      }
+
       reset();
     }
 
     return allFieldsTriggered;
+  };
+
+  // Without confirmation, closing the popup after input ends the interaction
+  // when every other field already has a value or allows empty. Typing one end
+  // of a filled range and leaving the picker then commits it, instead of
+  // waiting for a visit to the other field that never comes.
+  const canFinishEarly = (index: number, source: RangeValueChangeSource) => {
+    if (needConfirm || source !== 'popupClose' || !isLastInputRef.current) {
+      return false;
+    }
+
+    const calendarValue = getCalendarValue();
+
+    // `fieldCount` only counts enabled fields while indexes stay absolute, so
+    // walk every field.
+    return allowEmpty.every((fieldAllowEmpty, fieldIndex) => {
+      const fieldValue = calendarValue[fieldIndex];
+
+      return (
+        fieldIndex === index || (fieldValue !== null && fieldValue !== undefined) || fieldAllowEmpty
+      );
+    });
   };
 
   // ============================= Resolve ===========================
@@ -425,7 +462,7 @@ export default function useRangeValueChange<FieldValue = unknown>(
             source === 'panel-final' ||
             (source === 'popupClose' && !isLastInputRef.current);
 
-          const allFieldsTriggered = submitField(actionIndex);
+          const allFieldsTriggered = submitField(actionIndex, canFinishEarly(actionIndex, source));
 
           if (allFieldsTriggered && source === 'field-switch') {
             // The focus switch finishes the previous round and also starts a
