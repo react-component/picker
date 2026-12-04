@@ -317,11 +317,13 @@ function RangePicker<DateType extends object = any>(
   });
 
   const flushFieldSubmit = useEvent((index: number, needTriggerChange: boolean) => {
-    flushSubmit(index, needTriggerChange);
+    const passed = flushSubmit(index, needTriggerChange);
 
     if (needTriggerChange) {
       triggerOpen(false, { force: true });
     }
+
+    return passed;
   });
 
   const enabledFieldCount = disabled.filter((fieldDisabled) => !fieldDisabled).length;
