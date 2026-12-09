@@ -95,8 +95,16 @@ const localeMap: IlocaleMapObject = {
   zh_TW: 'zh-tw',
 };
 
+const isLocaleRegistered = (locale: string): boolean =>
+  Boolean((dayjs as unknown as { Ls?: Record<string, unknown> }).Ls?.[locale]);
+
 const parseLocale = (locale: string) => {
   const mapLocale = localeMap[locale];
+  // Day.js before 1.11 has no es-us locale. Prefer it when the application
+  // registered it (US week start), otherwise keep Spanish formatting with es.
+  if (mapLocale === 'es-us' && !isLocaleRegistered('es-us') && isLocaleRegistered('es')) {
+    return 'es';
+  }
   return mapLocale || locale.split('_')[0];
 };
 
