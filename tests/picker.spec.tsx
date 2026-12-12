@@ -734,10 +734,10 @@ describe('Picker.Basic', () => {
     });
 
     it('should show warning when hour step is invalid', () => {
-      expect(errorSpy).not.toBeCalled();
+      expect(errorSpy).not.toHaveBeenCalled();
       const { container } = render(<DayPicker picker="time" hourStep={9} />);
       openPicker(container);
-      expect(errorSpy).toBeCalledWith(
+      expect(errorSpy).toHaveBeenCalledWith(
         'Warning: `hourStep` 9 is invalid. It should be a factor of 24.',
       );
     });
@@ -764,24 +764,24 @@ describe('Picker.Basic', () => {
 
       fireEvent.click(getByText('PM'));
 
-      expect(onTimeChange).not.toBeCalledWith(9);
-      expect(onTimeChange).toBeCalledWith(21);
+      expect(onTimeChange).not.toHaveBeenCalledWith(9);
+      expect(onTimeChange).toHaveBeenCalledWith(21);
     });
 
     it('should show warning when minute step is invalid', () => {
-      expect(errorSpy).not.toBeCalled();
+      expect(errorSpy).not.toHaveBeenCalled();
       const { container } = render(<DayPicker picker="time" minuteStep={9} />);
       openPicker(container);
-      expect(errorSpy).toBeCalledWith(
+      expect(errorSpy).toHaveBeenCalledWith(
         'Warning: `minuteStep` 9 is invalid. It should be a factor of 60.',
       );
     });
 
     it('should show warning when second step is invalid', () => {
-      expect(errorSpy).not.toBeCalled();
+      expect(errorSpy).not.toHaveBeenCalled();
       const { container } = render(<DayPicker picker="time" secondStep={9} />);
       openPicker(container);
-      expect(errorSpy).toBeCalledWith(
+      expect(errorSpy).toHaveBeenCalledWith(
         'Warning: `secondStep` 9 is invalid. It should be a factor of 60.',
       );
     });
@@ -1290,8 +1290,8 @@ describe('Picker.Basic', () => {
 
     fireEvent.click(firstPreset);
 
-    expect(mockPresetValue).toBeCalledTimes(2);
-    expect(onChange).toBeCalledTimes(2);
+    expect(mockPresetValue).toHaveBeenCalledTimes(2);
+    expect(onChange).toHaveBeenCalledTimes(2);
 
     expect(onChange.mock.calls[1][0].format('YYYY-MM-DD HH:mm:ss')).toEqual('2023-05-01 12:34:56');
   });
@@ -1425,13 +1425,13 @@ describe('Picker.Basic', () => {
       container: 'custom-container',
     };
     const popupStyles = {
-      container: { backgroundColor: 'red' },
-      root: { color: 'red' },
-      header: { color: 'purple' },
-      body: { color: 'green' },
-      content: { color: 'blue' },
-      item: { color: 'yellow' },
-      footer: { color: 'orange' },
+      container: { backgroundColor: 'rgb(255, 0, 0)' },
+      root: { color: 'rgb(255, 0, 0)' },
+      header: { color: 'rgb(128, 0, 128)' },
+      body: { color: 'rgb(0, 128, 0)' },
+      content: { color: 'rgb(0, 0, 255)' },
+      item: { color: 'rgb(255, 255, 0)' },
+      footer: { color: 'rgb(255, 165, 0)' },
     };
     render(
       <DayPicker
@@ -1476,9 +1476,9 @@ describe('Picker.Basic', () => {
       item: 'custom-item',
     };
     const customStyles = {
-      body: { color: 'green' },
-      content: { color: 'blue' },
-      item: { color: 'yellow' },
+      body: { color: 'rgb(0, 128, 0)' },
+      content: { color: 'rgb(0, 0, 255)' },
+      item: { color: 'rgb(255, 255, 0)' },
     };
     render(
       <PickerPanel
@@ -1512,14 +1512,14 @@ describe('Picker.Basic', () => {
     };
 
     const testStyles = {
-      root: { color: 'red' },
-      input: { color: 'red' },
-      prefix: { color: 'green' },
-      suffix: { color: 'blue' },
+      root: { color: 'rgb(255, 0, 0)' },
+      input: { color: 'rgb(255, 0, 0)' },
+      prefix: { color: 'rgb(0, 128, 0)' },
+      suffix: { color: 'rgb(0, 0, 255)' },
     };
     const testPopupStyles = {
-      content: { color: 'blue' },
-      item: { color: 'yellow' },
+      content: { color: 'rgb(0, 0, 255)' },
+      item: { color: 'rgb(255, 255, 0)' },
     };
 
     const defaultValue = moment('2019-11-28 01:02:03');
