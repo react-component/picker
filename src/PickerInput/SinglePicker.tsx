@@ -323,10 +323,14 @@ function Picker<DateType extends object = any>(
   });
 
   const flushFieldSubmit = useEvent((_index: number, needTriggerChange: boolean) => {
-    if (needTriggerChange) {
-      triggerSubmitChange(getCalendarValue());
-      triggerOpen(false, { force: true });
+    if (!needTriggerChange) {
+      return true;
     }
+
+    const passed = triggerSubmitChange(getCalendarValue());
+    triggerOpen(false, { force: true });
+
+    return passed;
   });
 
   const resetFieldValue = useEvent(() => {
