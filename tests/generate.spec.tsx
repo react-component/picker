@@ -373,6 +373,30 @@ describe('Generate:dayjs', () => {
     expect(dateb).toEqual('2022-11-23 13:05');
   });
 
+  it('tries fallback formats when week ordinal format does not match', () => {
+    const lowerWeek = dayjsGenerateConfig.locale.parse('en_US', '2020-01-15', [
+      'gggg-wo',
+      'YYYY-MM-DD',
+    ]);
+    expect(lowerWeek?.format('YYYY-MM-DD')).toBe('2020-01-15');
+
+    const upperWeek = dayjsGenerateConfig.locale.parse('en_US', '2020-01-15', [
+      'YYYY-Wo',
+      'YYYY-MM-DD',
+    ]);
+    expect(upperWeek?.format('YYYY-MM-DD')).toBe('2020-01-15');
+
+    const matchedWeek = dayjsGenerateConfig.locale.parse('en_US', '2020-3rd', [
+      'gggg-wo',
+      'YYYY-MM-DD',
+    ]);
+    expect(matchedWeek?.format('gggg-wo')).toBe('2020-3rd');
+
+    expect(
+      dayjsGenerateConfig.locale.parse('en_US', 'invalid', ['gggg-wo', 'YYYY-MM-DD']),
+    ).toBeNull();
+  });
+
   it('should convert external dayjs instance via getUDayjs', () => {
     // Mock an external dayjs object that passes isDayjs() but fails instanceof check
     // This covers line 117: return dayjs(value.valueOf())

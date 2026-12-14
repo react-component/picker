@@ -181,8 +181,7 @@ const generateConfig: GenerateConfig<Dayjs> = {
               return nextWeek;
             }
           }
-          parseNoMatchNotice();
-          return null;
+          continue;
         }
         const date = dayjs(formatText, format, localeStr, true);
         if (date.isValid()) {
