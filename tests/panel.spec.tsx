@@ -615,6 +615,19 @@ describe('Picker.Panel', () => {
     });
   });
 
+  it('does not highlight a different week numbered 1 at the end of the year', () => {
+    const { container } = render(
+      <DayPickerPanel
+        picker="week"
+        value={getDay('2023-01-01')}
+        pickerValue={getDay('2023-12-01')}
+      />,
+    );
+
+    expect(container.querySelector('td[title="2023-12-31"]')).toBeTruthy();
+    expect(container.querySelector('.rc-picker-week-panel-row-selected')).toBeFalsy();
+  });
+
   it('week picker current should check year', () => {
     const { container } = render(<DayPickerPanel picker="week" value={getDay('1990-09-03')} />);
     expect(
