@@ -4,6 +4,7 @@ import { resetWarned } from '@rc-component/util';
 import React from 'react';
 import type { PanelMode } from '../src/interface';
 import enUS from '../src/locale/en_US';
+import koKR from '../src/locale/ko_KR';
 import zhCN from '../src/locale/zh_CN';
 import { clickButton, DayPickerPanel, getDay, isSame, selectCell } from './util/commonUtil';
 
@@ -293,6 +294,20 @@ describe('Picker.Panel', () => {
   });
 
   describe('time with use12Hours', () => {
+    it('labels the time columns in Korean', () => {
+      const { getAllByRole } = render(
+        <DayPickerPanel picker="time" locale={koKR} format="hh:mm:ss.SSS A" use12Hours />,
+      );
+
+      expect(getAllByRole('listbox').map((column) => column.getAttribute('aria-label'))).toEqual([
+        '시 선택',
+        '분 선택',
+        '초 선택',
+        '밀리초 선택',
+        '오전/오후 선택',
+      ]);
+    });
+
     it('should work', () => {
       const onChange = jest.fn();
       render(
