@@ -33,7 +33,11 @@ import type { GenerateConfig } from '.';
 
 const getLocale = (locale: string): Locale => {
   return (
-    locales[locale] || locales[locale.replace(/_/g, '')] || locales[locale.replace(/_.*$/g, '')]
+    locales[locale] ||
+    locales[locale.replace(/_/g, '')] ||
+    locales[locale.replace(/_.*$/g, '')] ||
+    // date-fns has no data for some locales (e.g. tg_TJ): fall back so panels still render
+    locales.enUS
   );
 };
 
