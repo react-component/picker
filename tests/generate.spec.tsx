@@ -400,6 +400,14 @@ describe('Generate:date-fns', () => {
     expect(dateFnsGenerateConfig.locale.getWeekFirstDay('fr_FR')).toEqual(1);
   });
 
+  it('falls back to enUS for a locale date-fns does not ship', () => {
+    const { locale } = dateFnsGenerateConfig;
+    expect(locale.getWeekFirstDay('tg_TJ')).toEqual(0);
+    expect(locale.getShortWeekDays('tg_TJ')).toEqual(['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']);
+    expect(locale.getShortMonths('tg_TJ')).toHaveLength(12);
+    expect(locale.format('tg_TJ', new Date(2000, 0, 1), 'YYYY-MM-DD')).toEqual('2000-01-01');
+  });
+
   it('format and parse with AM/PM (uppercase A)', () => {
     const date = new Date(2000, 0, 1, 14, 30, 0);
 
