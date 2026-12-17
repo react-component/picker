@@ -85,6 +85,7 @@ const localeMap: IlocaleMapObject = {
   // sv_SE:
   // ta_IN:
   // th_TH:
+  tl_PH: 'tl-ph',
   // tr_TR:
   // uk_UA:
   // ur_PK:
