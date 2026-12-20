@@ -388,6 +388,10 @@ describe('Generate:dayjs', () => {
 });
 
 describe('Generate:date-fns', () => {
+  it.each(['2024-01-01', '2024-1-01'])('reads %s at local midnight', (input) => {
+    expect(dateFnsGenerateConfig.getFixedDate(input)).toEqual(new Date(2024, 0, 1));
+  });
+
   it('getWeekFirstDay', () => {
     expect(dateFnsGenerateConfig.locale.getWeekFirstDay('en_US')).toEqual(0);
     expect(dateFnsGenerateConfig.locale.getWeekFirstDay('zh_CN')).toEqual(1);
