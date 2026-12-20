@@ -74,7 +74,10 @@ const isStrictValidDate = (text: string, format: string, locale: string) => {
 const generateConfig: GenerateConfig<Date> = {
   // get
   getNow: () => new Date(),
-  getFixedDate: (string) => parseDate(string, 'yyyy-M-dd', new Date()),
+  getFixedDate: (string) =>
+    /^\d{4}-\d{1,2}-\d{1,2}$/.test(string)
+      ? parseDate(string, 'uuuu-M-dd', new Date())
+      : new Date(string),
   getEndDate: (date) => endOfMonth(date),
   getWeekDay: (date) => getDay(date),
   getYear: (date) => getYear(date),
