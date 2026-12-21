@@ -32,6 +32,22 @@ const locale: Locale = {
   nextDecade: 'Imyaka icumi itaha',
   previousCentury: 'Ikinyejana gishize',
   nextCentury: 'Ikinyejana gitaha',
+
+  shortWeekDays: ['Cyu.', 'Mbe.', 'Kab.', 'Gtu.', 'Kan.', 'Gnu.', 'Gnd.'],
+  shortMonths: [
+    'Mut.',
+    'Gas.',
+    'Wer.',
+    'Mat.',
+    'Gic.',
+    'Kam.',
+    'Nya.',
+    'Kan.',
+    'Nze.',
+    'Ukw.',
+    'Ugu.',
+    'Uku.',
+  ],
 };
 
 export default locale;
