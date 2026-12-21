@@ -1,4 +1,6 @@
 import MockDate from 'mockdate';
+import { getDefaultOptions, setDefaultOptions } from 'date-fns';
+import { fr } from 'date-fns/locale';
 import dayjs from 'dayjs';
 import dateFnsGenerateConfig from '../src/generate/dateFns';
 import dayjsGenerateConfig from '../src/generate/dayjs';
@@ -407,6 +409,21 @@ describe('Generate:date-fns', () => {
     expect(dateFnsGenerateConfig.locale.getShortWeekDays('rw_RW')).toEqual(
       dateFnsGenerateConfig.locale.getShortWeekDays('en_US'),
     );
+  });
+
+  it('prefers the configured date-fns default locale over enUS', () => {
+    const originalOptions = getDefaultOptions();
+    try {
+      setDefaultOptions({ locale: fr });
+      expect(dateFnsGenerateConfig.locale.getWeekFirstDay('rw_RW')).toEqual(
+        dateFnsGenerateConfig.locale.getWeekFirstDay('fr_FR'),
+      );
+      expect(dateFnsGenerateConfig.locale.getShortMonths('rw_RW')).toEqual(
+        dateFnsGenerateConfig.locale.getShortMonths('fr_FR'),
+      );
+    } finally {
+      setDefaultOptions(originalOptions);
+    }
   });
 
   it('format and parse with AM/PM (uppercase A)', () => {

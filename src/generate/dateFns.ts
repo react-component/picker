@@ -6,6 +6,7 @@ import {
   format as formatDate,
   getDate,
   getDay,
+  getDefaultOptions,
   getHours,
   getMinutes,
   getMonth,
@@ -36,6 +37,7 @@ const getLocale = (locale: string): Locale => {
     locales[locale] ||
     locales[locale.replace(/_/g, '')] ||
     locales[locale.replace(/_.*$/g, '')] ||
+    (typeof getDefaultOptions === 'function' ? getDefaultOptions().locale : undefined) ||
     locales.enUS
   );
 };
@@ -52,7 +54,7 @@ const localeParse = (format: string) => {
 
 const parse = (text: string, format: string, locale: string) => {
   return parseDate(text, localeParse(format), new Date(), { locale: getLocale(locale) });
-}
+};
 
 /**
  * Check if the text is a valid date considering the format and locale
@@ -72,7 +74,7 @@ const isStrictValidDate = (text: string, format: string, locale: string) => {
   }
   const formattedDate = formatDate(date, format, { locale: getLocale(locale) });
   return text === formattedDate;
-}
+};
 
 const generateConfig: GenerateConfig<Date> = {
   // get
