@@ -41,12 +41,13 @@ const localeParse = (format: string) => {
     .replace(/D/g, 'd')
     .replace(/gggg/, 'yyyy')
     .replace(/g/g, 'G')
-    .replace(/([Ww])o/g, 'wo');
+    .replace(/([Ww])o/g, 'wo')
+    .replace(/A/g, 'a');
 };
 
 const parse = (text: string, format: string, locale: string) => {
   return parseDate(text, localeParse(format), new Date(), { locale: getLocale(locale) });
-}
+};
 
 /**
  * Check if the text is a valid date considering the format and locale
@@ -66,7 +67,7 @@ const isStrictValidDate = (text: string, format: string, locale: string) => {
   }
   const formattedDate = formatDate(date, format, { locale: getLocale(locale) });
   return text === formattedDate;
-}
+};
 
 const generateConfig: GenerateConfig<Date> = {
   // get
