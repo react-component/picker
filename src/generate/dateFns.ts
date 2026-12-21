@@ -33,7 +33,10 @@ import type { GenerateConfig } from '.';
 
 const getLocale = (locale: string): Locale => {
   return (
-    locales[locale] || locales[locale.replace(/_/g, '')] || locales[locale.replace(/_.*$/g, '')]
+    locales[locale] ||
+    locales[locale.replace(/_/g, '')] ||
+    locales[locale.replace(/_.*$/g, '')] ||
+    locales.enUS
   );
 };
 
