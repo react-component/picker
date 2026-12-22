@@ -29,11 +29,18 @@ import {
   type Month,
 } from 'date-fns';
 import * as locales from 'date-fns/locale';
+import * as dateFns from 'date-fns';
 import type { GenerateConfig } from '.';
 
 const getLocale = (locale: string): Locale => {
   return (
-    locales[locale] || locales[locale.replace(/_/g, '')] || locales[locale.replace(/_.*$/g, '')]
+    locales[locale] ||
+    locales[locale.replace(/_/g, '')] ||
+    locales[locale.replace(/_.*$/g, '')] ||
+    (typeof dateFns.getDefaultOptions === 'function'
+      ? dateFns.getDefaultOptions().locale
+      : undefined) ||
+    locales.enUS
   );
 };
 
@@ -49,7 +56,7 @@ const localeParse = (format: string) => {
 
 const parse = (text: string, format: string, locale: string) => {
   return parseDate(text, localeParse(format), new Date(), { locale: getLocale(locale) });
-}
+};
 
 /**
  * Check if the text is a valid date considering the format and locale
@@ -69,7 +76,7 @@ const isStrictValidDate = (text: string, format: string, locale: string) => {
   }
   const formattedDate = formatDate(date, format, { locale: getLocale(locale) });
   return text === formattedDate;
-}
+};
 
 const generateConfig: GenerateConfig<Date> = {
   // get
@@ -104,7 +111,14 @@ const generateConfig: GenerateConfig<Date> = {
   locale: {
     getWeekFirstDay: (locale) => {
       const clone = getLocale(locale);
-      return clone.options.weekStartsOn;
+      const defaultOptions =
+        typeof dateFns.getDefaultOptions === 'function' ? dateFns.getDefaultOptions() : undefined;
+      return (
+        clone.options?.weekStartsOn ??
+        defaultOptions?.weekStartsOn ??
+        defaultOptions?.locale?.options?.weekStartsOn ??
+        0
+      );
     },
     getWeekFirstDate: (locale, date) => {
       return startOfWeek(date, { locale: getLocale(locale) });

@@ -1,4 +1,6 @@
 import MockDate from 'mockdate';
+import { getDefaultOptions, setDefaultOptions } from 'date-fns';
+import { fr } from 'date-fns/locale';
 import dayjs from 'dayjs';
 import dateFnsGenerateConfig from '../src/generate/dateFns';
 import dayjsGenerateConfig from '../src/generate/dayjs';
@@ -398,6 +400,61 @@ describe('Generate:date-fns', () => {
     expect(dateFnsGenerateConfig.locale.getWeekFirstDay('ko_KR')).toEqual(0);
     expect(dateFnsGenerateConfig.locale.getWeekFirstDay('it_IT')).toEqual(1);
     expect(dateFnsGenerateConfig.locale.getWeekFirstDay('fr_FR')).toEqual(1);
+  });
+
+  it('falls back to enUS for unknown locale', () => {
+    expect(dateFnsGenerateConfig.locale.getWeekFirstDay('rw_RW')).toEqual(
+      dateFnsGenerateConfig.locale.getWeekFirstDay('en_US'),
+    );
+    expect(dateFnsGenerateConfig.locale.getShortWeekDays('rw_RW')).toEqual(
+      dateFnsGenerateConfig.locale.getShortWeekDays('en_US'),
+    );
+  });
+
+  it('prefers the configured date-fns default locale over enUS', () => {
+    const originalOptions = getDefaultOptions();
+    try {
+      setDefaultOptions({ locale: fr });
+      expect(dateFnsGenerateConfig.locale.getWeekFirstDay('rw_RW')).toEqual(
+        dateFnsGenerateConfig.locale.getWeekFirstDay('fr_FR'),
+      );
+      expect(dateFnsGenerateConfig.locale.getShortMonths('rw_RW')).toEqual(
+        dateFnsGenerateConfig.locale.getShortMonths('fr_FR'),
+      );
+    } finally {
+      setDefaultOptions({ locale: originalOptions.locale });
+    }
+  });
+
+  it('falls back to Sunday when custom default locale has no options', () => {
+    const originalOptions = getDefaultOptions();
+    try {
+      setDefaultOptions({
+        locale: { ...fr, options: undefined } as unknown as typeof fr,
+      });
+      expect(dateFnsGenerateConfig.locale.getWeekFirstDay('rw_RW')).toEqual(0);
+    } finally {
+      setDefaultOptions({
+        locale: originalOptions.locale,
+        weekStartsOn: originalOptions.weekStartsOn,
+      });
+    }
+  });
+
+  it('follows global weekStartsOn when locale has no options', () => {
+    const originalOptions = getDefaultOptions();
+    try {
+      setDefaultOptions({
+        locale: { ...fr, options: undefined } as unknown as typeof fr,
+        weekStartsOn: 1,
+      });
+      expect(dateFnsGenerateConfig.locale.getWeekFirstDay('rw_RW')).toEqual(1);
+    } finally {
+      setDefaultOptions({
+        locale: originalOptions.locale,
+        weekStartsOn: originalOptions.weekStartsOn,
+      });
+    }
   });
 
   it('format and parse with AM/PM (uppercase A)', () => {
