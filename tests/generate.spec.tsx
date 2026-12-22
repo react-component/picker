@@ -434,7 +434,26 @@ describe('Generate:date-fns', () => {
       });
       expect(dateFnsGenerateConfig.locale.getWeekFirstDay('rw_RW')).toEqual(0);
     } finally {
-      setDefaultOptions({ locale: originalOptions.locale });
+      setDefaultOptions({
+        locale: originalOptions.locale,
+        weekStartsOn: originalOptions.weekStartsOn,
+      });
+    }
+  });
+
+  it('follows global weekStartsOn when locale has no options', () => {
+    const originalOptions = getDefaultOptions();
+    try {
+      setDefaultOptions({
+        locale: { ...fr, options: undefined } as unknown as typeof fr,
+        weekStartsOn: 1,
+      });
+      expect(dateFnsGenerateConfig.locale.getWeekFirstDay('rw_RW')).toEqual(1);
+    } finally {
+      setDefaultOptions({
+        locale: originalOptions.locale,
+        weekStartsOn: originalOptions.weekStartsOn,
+      });
     }
   });
 
