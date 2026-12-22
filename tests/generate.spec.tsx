@@ -422,7 +422,7 @@ describe('Generate:date-fns', () => {
         dateFnsGenerateConfig.locale.getShortMonths('fr_FR'),
       );
     } finally {
-      setDefaultOptions(originalOptions);
+      setDefaultOptions({ locale: originalOptions.locale });
     }
   });
 

@@ -6,7 +6,6 @@ import {
   format as formatDate,
   getDate,
   getDay,
-  getDefaultOptions,
   getHours,
   getMinutes,
   getMonth,
@@ -30,6 +29,7 @@ import {
   type Month,
 } from 'date-fns';
 import * as locales from 'date-fns/locale';
+import * as dateFns from 'date-fns';
 import type { GenerateConfig } from '.';
 
 const getLocale = (locale: string): Locale => {
@@ -37,7 +37,9 @@ const getLocale = (locale: string): Locale => {
     locales[locale] ||
     locales[locale.replace(/_/g, '')] ||
     locales[locale.replace(/_.*$/g, '')] ||
-    (typeof getDefaultOptions === 'function' ? getDefaultOptions().locale : undefined) ||
+    (typeof dateFns.getDefaultOptions === 'function'
+      ? dateFns.getDefaultOptions().locale
+      : undefined) ||
     locales.enUS
   );
 };
