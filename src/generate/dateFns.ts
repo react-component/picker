@@ -111,7 +111,7 @@ const generateConfig: GenerateConfig<Date> = {
   locale: {
     getWeekFirstDay: (locale) => {
       const clone = getLocale(locale);
-      return clone.options.weekStartsOn;
+      return clone.options?.weekStartsOn ?? 0;
     },
     getWeekFirstDate: (locale, date) => {
       return startOfWeek(date, { locale: getLocale(locale) });

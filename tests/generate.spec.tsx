@@ -426,6 +426,18 @@ describe('Generate:date-fns', () => {
     }
   });
 
+  it('falls back to Sunday when custom default locale has no options', () => {
+    const originalOptions = getDefaultOptions();
+    try {
+      setDefaultOptions({
+        locale: { ...fr, options: undefined } as unknown as typeof fr,
+      });
+      expect(dateFnsGenerateConfig.locale.getWeekFirstDay('rw_RW')).toEqual(0);
+    } finally {
+      setDefaultOptions({ locale: originalOptions.locale });
+    }
+  });
+
   it('format and parse with AM/PM (uppercase A)', () => {
     const date = new Date(2000, 0, 1, 14, 30, 0);
 
