@@ -38,18 +38,26 @@ const getLocale = (locale: string): Locale => {
 };
 
 const localeParse = (format: string) => {
+  // date-fns requires a week-year with week numbers, but a calendar year with months.
+  const hasWeek = /w|Wo/.test(format.replace(/'[^']*'/g, ''));
+
   return format
     .replace(/Y/g, 'y')
     .replace(/D/g, 'd')
-    .replace(/gggg/, 'yyyy')
+    .replace(/gggg/g, hasWeek ? 'YYYY' : 'yyyy')
     .replace(/g/g, 'G')
     .replace(/([Ww])o/g, 'wo')
     .replace(/A/g, 'a');
 };
 
+const getFormatOptions = (locale: string) => ({
+  locale: getLocale(locale),
+  useAdditionalWeekYearTokens: true,
+});
+
 const parse = (text: string, format: string, locale: string) => {
-  return parseDate(text, localeParse(format), new Date(), { locale: getLocale(locale) });
-}
+  return parseDate(text, format, new Date(), getFormatOptions(locale));
+};
 
 /**
  * Check if the text is a valid date considering the format and locale
@@ -67,9 +75,9 @@ const isStrictValidDate = (text: string, format: string, locale: string) => {
   if (!isValid(date)) {
     return false;
   }
-  const formattedDate = formatDate(date, format, { locale: getLocale(locale) });
+  const formattedDate = formatDate(date, format, getFormatOptions(locale));
   return text === formattedDate;
-}
+};
 
 const generateConfig: GenerateConfig<Date> = {
   // get
@@ -128,9 +136,7 @@ const generateConfig: GenerateConfig<Date> = {
       if (!isValid(date)) {
         return null;
       }
-      return formatDate(date, localeParse(format), {
-        locale: getLocale(locale),
-      });
+      return formatDate(date, localeParse(format), getFormatOptions(locale));
     },
     parse: (locale, text, formats) => {
       for (let i = 0; i < formats.length; i += 1) {

@@ -400,6 +400,29 @@ describe('Generate:date-fns', () => {
     expect(dateFnsGenerateConfig.locale.getWeekFirstDay('fr_FR')).toEqual(1);
   });
 
+  it('formats the local week-year at a calendar year boundary', () => {
+    const { format } = dateFnsGenerateConfig.locale;
+    const date = new Date(2023, 11, 31);
+
+    expect(format('en_US', date, 'gggg-wo')).toBe('2024-1st');
+    expect(format('en_GB', date, 'gggg-wo')).toBe('2023-52nd');
+    expect(format('en_US', date, 'YYYY-MM-DD')).toBe('2023-12-31');
+  });
+
+  it('parses the default week format using the locale week rules', () => {
+    const { parse } = dateFnsGenerateConfig.locale;
+
+    expect(parse('en_US', '2024-1st', ['gggg-wo'])).toEqual(new Date(2023, 11, 31));
+    expect(parse('en_GB', '2024-1st', ['gggg-wo'])).toEqual(new Date(2024, 0, 1));
+    expect(parse('en_US', '2024-1', ['gggg-wo'])).toBeNull();
+  });
+
+  it('keeps calendar dates with a custom gggg format parseable', () => {
+    const { parse } = dateFnsGenerateConfig.locale;
+
+    expect(parse('en_US', '2023-12-31', ['gggg-MM-DD'])).toEqual(new Date(2023, 11, 31));
+  });
+
   it('format and parse with AM/PM (uppercase A)', () => {
     const date = new Date(2000, 0, 1, 14, 30, 0);
 
