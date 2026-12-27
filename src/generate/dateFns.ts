@@ -39,7 +39,7 @@ const getLocale = (locale: string): Locale => {
 
 const localeParse = (format: string) => {
   // date-fns requires a week-year with week numbers, but a calendar year with months.
-  const hasWeek = /w|Wo/.test(format.replace(/'[^']*'/g, ''));
+  const hasWeek = /w|Wo/.test(format.replace(/'[^']*(?:'|$)/g, ''));
 
   return format
     .replace(/Y/g, 'y')

@@ -423,6 +423,17 @@ describe('Generate:date-fns', () => {
     expect(parse('en_US', '2023-12-31', ['gggg-MM-DD'])).toEqual(new Date(2023, 11, 31));
   });
 
+  it.each([
+    ["gggg-MM-DD 'w'", '2023-12-31 w'],
+    ["gggg-MM-DD 'w", '2023-12-31 w'],
+    ["gggg-MM-DD 'it''s w", "2023-12-31 it's w"],
+  ])('ignores literal week tokens in %s', (format, text) => {
+    const date = new Date(2023, 11, 31);
+
+    expect(dateFnsGenerateConfig.locale.format('en_US', date, format)).toBe(text);
+    expect(dateFnsGenerateConfig.locale.parse('en_US', text, [format])).toEqual(date);
+  });
+
   it('format and parse with AM/PM (uppercase A)', () => {
     const date = new Date(2000, 0, 1, 14, 30, 0);
 
