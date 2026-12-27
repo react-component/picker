@@ -806,6 +806,7 @@ function RangePicker<DateType extends object = any>(
           onSubmit={() => triggerPartConfirm(null, 'keyboard-submit')}
           // Change
           value={hoverValues}
+          calendarValue={calendarValue}
           maskFormat={maskFormat}
           onChange={onSelectorChange}
           onInputChange={onSelectorInputChange}
