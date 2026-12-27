@@ -4,6 +4,7 @@ import {
   closePicker,
   DayPicker,
   DayRangePicker,
+  getDay,
   getMoment,
   openPicker,
   waitFakeTimer,
@@ -19,7 +20,22 @@ describe('Picker.ChangeOnBlur', () => {
     jest.useRealTimers();
   });
 
-  it('Picker', async () => {
+  it('clears the input error when blur restores a valid date', async () => {
+    const { container } = render(<DayPicker defaultValue={getDay('2028-02-29')} />);
+    const input = container.querySelector('input');
+
+    openPicker(container);
+    fireEvent.change(input, { target: { value: '2025-02-29' } });
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+
+    closePicker(container);
+    await waitFakeTimer();
+    expect(input).toHaveValue('2028-02-29');
+    expect(input).toHaveAttribute('aria-invalid', 'false');
+    expect(container.querySelector('.rc-picker')).not.toHaveClass('rc-picker-invalid');
+  });
+
+  it('preserves the input error with the invalid text on blur', async () => {
     const { container } = render(<DayPicker preserveInvalidOnBlur />);
 
     // Open
@@ -35,10 +51,13 @@ describe('Picker.ChangeOnBlur', () => {
     closePicker(container);
     await waitFakeTimer();
     expect(inputEle).toHaveValue('no valid');
+    expect(inputEle).toHaveAttribute('aria-invalid', 'true');
   });
 
-  it('RangePicker', async () => {
-    const { container } = render(<DayRangePicker preserveInvalidOnBlur />);
+  it('clears only the range error whose preserved text is replaced', async () => {
+    const { container, rerender } = render(
+      <DayRangePicker preserveInvalidOnBlur value={[null, null]} />,
+    );
 
     const startInputEle = container.querySelectorAll('input')[0];
     const endInputEle = container.querySelectorAll('input')[1];
@@ -63,5 +82,12 @@ describe('Picker.ChangeOnBlur', () => {
     await waitFakeTimer();
     expect(startInputEle).toHaveValue('no valid 1');
     expect(endInputEle).toHaveValue('no valid 2');
+    expect(endInputEle).toHaveAttribute('aria-invalid', 'true');
+
+    rerender(<DayRangePicker preserveInvalidOnBlur value={[null, getDay('2028-03-01')]} />);
+    expect(startInputEle).toHaveValue('no valid 1');
+    expect(startInputEle).toHaveAttribute('aria-invalid', 'true');
+    expect(endInputEle).toHaveValue('2028-03-01');
+    expect(endInputEle).toHaveAttribute('aria-invalid', 'false');
   });
 });

@@ -152,6 +152,7 @@ export default function useInputProps<DateType extends object = any>(
       value: getProp(valueTexts) || '',
 
       invalid: getProp(invalid),
+      onResetInvalid: () => onInvalid(false, index),
 
       placeholder: getProp(placeholder),
 

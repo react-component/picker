@@ -44,6 +44,7 @@ export interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElem
   onHelp: () => void;
   preserveInvalidOnBlur?: boolean;
   invalid?: boolean;
+  onResetInvalid: VoidFunction;
 
   clearIcon?: React.ReactNode;
 }
@@ -64,6 +65,7 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
     onKeyDown,
     preserveInvalidOnBlur = false,
     invalid,
+    onResetInvalid,
     clearIcon,
     // Pass to input
     ...restProps
@@ -87,10 +89,18 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
 
   const inputValue = internalInputValue || '';
 
-  // Sync value if needed
-  React.useEffect(() => {
+  const resetInput = useEvent(() => {
     setInputValue(value);
-  }, [value]);
+
+    // Discard the parse error with the draft text. Date restrictions are checked separately.
+    if (invalid && inputValue !== value) {
+      onResetInvalid();
+    }
+  });
+
+  React.useEffect(() => {
+    resetInput();
+  }, [value, resetInput]);
 
   // ========================= Refs =========================
   const holderRef = React.useRef<HTMLDivElement>(null);
@@ -211,7 +221,7 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
   // Check if blur need reset input value
   useLockEffect(active, () => {
     if (!active && !preserveInvalidOnBlur) {
-      setInputValue(value);
+      resetInput();
     }
   });
 
