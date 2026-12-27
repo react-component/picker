@@ -36,6 +36,7 @@ export default function useInputProps<DateType extends object = any>(
     onChange: (value: DateType | null, index?: number) => void;
 
     // RangePicker only
+    calendarValue?: DateType[];
     allHelp: boolean;
     activeIndex?: number | null;
   },
@@ -66,6 +67,7 @@ export default function useInputProps<DateType extends object = any>(
 
     id,
     value,
+    calendarValue,
     invalid,
     placeholder,
     disabled,
@@ -89,17 +91,23 @@ export default function useInputProps<DateType extends object = any>(
     [locale, generateConfig, firstFormat],
   );
 
-  const valueTexts = React.useMemo(() => value.map(getText), [value, getText]);
+  // Size both range inputs from the selection so hovering a date or preset cannot resize them.
+  const rangeTexts = React.useMemo(() => calendarValue?.map(getText), [calendarValue, getText]);
+  const valueTexts = React.useMemo(
+    () => (value === calendarValue ? rangeTexts : value.map(getText)),
+    [value, calendarValue, rangeTexts, getText],
+  );
 
   // ========================= Size =========================
-  const size = React.useMemo(() => {
+  const minLength = React.useMemo(() => {
     const defaultSize = picker === 'time' ? 8 : 10;
     const length =
       typeof firstFormat === 'function'
         ? firstFormat(generateConfig.getNow()).length
         : firstFormat.length;
-    return Math.max(defaultSize, length) + 2;
+    return Math.max(defaultSize, length);
   }, [firstFormat, picker, generateConfig]);
+  const size = Math.max(minLength, rangeTexts?.[0]?.length ?? 0, rangeTexts?.[1]?.length ?? 0) + 2;
 
   // ======================= Validate =======================
   const validateFormat = (text: string) => {

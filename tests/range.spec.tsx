@@ -6,7 +6,9 @@ import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
 import { KeyCode, resetWarned, spyElementPrototypes } from '@rc-component/util';
 import React from 'react';
-import type { PickerRef, RangePickerProps } from '../src';
+import { RangePicker, type PickerRef, type RangePickerProps } from '../src';
+import luxonGenerateConfig from '../src/generate/luxon';
+import enUS from '../src/locale/en_US';
 import type { PickerMode } from '../src/interface';
 import useRangeValueChange from '../src/PickerInput/hooks/useRangeValueChange';
 import { _rs } from '@rc-component/resize-observer';
@@ -107,6 +109,33 @@ describe('Picker.Range', () => {
       charCode: keyCode,
     });
   }
+
+  it('sizes both inputs for the longer date and keeps the size during preview', () => {
+    const may = luxonGenerateConfig.getFixedDate('2020-05-01');
+    const december = luxonGenerateConfig.getFixedDate('2020-12-01');
+    const september = luxonGenerateConfig.getFixedDate('2020-09-01');
+
+    const { container } = render(
+      <RangePicker
+        generateConfig={luxonGenerateConfig}
+        locale={enUS}
+        format="MMMM DD, YYYY"
+        value={[may, december]}
+        presets={[{ label: 'September', value: [september, september] }]}
+        open
+      />,
+    );
+
+    const [start, end] = container.querySelectorAll('input');
+    expect(end.value).toBe('December 01, 2020');
+    expect(start.size).toBe(19);
+    expect(end.size).toBe(19);
+
+    fireEvent.mouseEnter(document.querySelector('.rc-picker-presets li'));
+    expect(start.value).toBe('September 01, 2020');
+    expect(start.size).toBe(19);
+    expect(end.size).toBe(19);
+  });
 
   describe('value', () => {
     it('defaultValue', () => {
