@@ -1,5 +1,6 @@
 import MockDate from 'mockdate';
 import dayjs from 'dayjs';
+import { Settings } from 'luxon';
 import dateFnsGenerateConfig from '../src/generate/dateFns';
 import dayjsGenerateConfig from '../src/generate/dayjs';
 import luxonGenerateConfig from '../src/generate/luxon';
@@ -384,6 +385,27 @@ describe('Generate:dayjs', () => {
     expect(dayjsGenerateConfig.getYear(mockExternalDayjs as any)).toEqual(2023);
     expect(dayjsGenerateConfig.getMonth(mockExternalDayjs as any)).toEqual(5);
     expect(dayjsGenerateConfig.getDate(mockExternalDayjs as any)).toEqual(20);
+  });
+});
+
+describe('Generate:luxon', () => {
+  it.each([
+    ['2023-1-01', '2023-01-01'],
+    ['2023-01-01', '2023-01-01'],
+    ['2024-2-29', '2024-02-29'],
+    ['2023-12-31', '2023-12-31'],
+  ])('getFixedDate parses %s with throwOnInvalid enabled', (input, expected) => {
+    const previous = Settings.throwOnInvalid;
+    try {
+      Settings.throwOnInvalid = true;
+      expect(luxonGenerateConfig.getFixedDate(input).toISODate()).toBe(expected);
+    } finally {
+      Settings.throwOnInvalid = previous;
+    }
+  });
+
+  it.each(['2023-2-29', '2023-1-1', '2023-13-01'])('getFixedDate rejects %s', (input) => {
+    expect(luxonGenerateConfig.getFixedDate(input).isValid).toBe(false);
   });
 });
 

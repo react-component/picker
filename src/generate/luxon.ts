@@ -65,7 +65,7 @@ const generateConfig: GenerateConfig<DateTime> = {
      */
     return DateTime.now();
   },
-  getFixedDate: (string) => DateTime.fromFormat(string, 'yyyy-MM-dd'),
+  getFixedDate: (string) => DateTime.fromFormat(string, 'yyyy-M-dd'),
   getEndDate: (date) => date.endOf('month'),
   getWeekDay: (date) => date.weekday,
   getYear: (date) => date.year,
