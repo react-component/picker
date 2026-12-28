@@ -6,9 +6,9 @@ const locale: Locale = {
   locale: 'hi_IN',
   today: 'आज',
   now: 'अभी',
-  backToToday: 'आज तक',
-  ok: 'ठीक',
-  clear: 'स्पष्ट',
+  backToToday: 'आज पर लौटें',
+  ok: 'ठीक है',
+  clear: 'साफ़ करें',
   week: 'सप्ताह',
   month: 'महीना',
   year: 'साल',
@@ -20,12 +20,12 @@ const locale: Locale = {
   decadeSelect: 'एक दशक चुनें',
 
   previousMonth: 'पिछला महीना',
-  nextMonth: 'अगले महीने',
+  nextMonth: 'अगला महीना',
   previousYear: 'पिछले साल',
   nextYear: 'अगले साल',
   previousDecade: 'पिछला दशक',
   nextDecade: 'अगले दशक',
-  previousCentury: 'पीछ्ली शताब्दी',
+  previousCentury: 'पिछली सदी',
   nextCentury: 'अगली सदी',
 };
 
