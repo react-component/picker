@@ -4,9 +4,9 @@ import type { Locale } from '../interface';
 const locale: Locale = {
   ...commonLocale,
   locale: 'az_AZ',
-  today: 'Bugün',
+  today: 'Bu gün',
   now: 'İndi',
-  backToToday: 'Bugünə qayıt',
+  backToToday: 'Bu günə qayıt',
   ok: 'Təsdiq',
   clear: 'Təmizlə',
   week: 'Həftə',
@@ -20,11 +20,11 @@ const locale: Locale = {
   decadeSelect: 'Onillik seçin',
   previousMonth: 'Əvvəlki ay',
   nextMonth: 'Növbəti ay',
-  previousYear: 'Sonuncu il',
+  previousYear: 'Əvvəlki il',
   nextYear: 'Növbəti il',
-  previousDecade: 'Sonuncu onillik',
+  previousDecade: 'Əvvəlki onillik',
   nextDecade: 'Növbəti onillik',
-  previousCentury: 'Sonuncu əsr',
+  previousCentury: 'Əvvəlki əsr',
   nextCentury: 'Növbəti əsr',
 };
 
