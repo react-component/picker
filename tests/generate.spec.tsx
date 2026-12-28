@@ -388,6 +388,25 @@ describe('Generate:dayjs', () => {
 });
 
 describe('Generate:date-fns', () => {
+  it.each(['2024-01-01', '2024-1-01'])('reads %s at local midnight', (input) => {
+    expect(dateFnsGenerateConfig.getFixedDate(input)).toEqual(new Date(2024, 0, 1));
+  });
+
+  it('reads year zero at local midnight', () => {
+    expect(dateFnsGenerateConfig.getFixedDate('0000-01-01')).toEqual(
+      new Date('0000-01-01T00:00:00'),
+    );
+  });
+
+  it('preserves native date normalization for an overflowing day', () => {
+    expect(dateFnsGenerateConfig.getFixedDate('2024-02-30')).toEqual(new Date('2024-02-30'));
+  });
+
+  it('preserves the time and offset of an ISO timestamp', () => {
+    const timestamp = '2024-01-01T12:34:56Z';
+    expect(dateFnsGenerateConfig.getFixedDate(timestamp)).toEqual(new Date(timestamp));
+  });
+
   it('getWeekFirstDay', () => {
     expect(dateFnsGenerateConfig.locale.getWeekFirstDay('en_US')).toEqual(0);
     expect(dateFnsGenerateConfig.locale.getWeekFirstDay('zh_CN')).toEqual(1);

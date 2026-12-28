@@ -49,7 +49,7 @@ const localeParse = (format: string) => {
 
 const parse = (text: string, format: string, locale: string) => {
   return parseDate(text, localeParse(format), new Date(), { locale: getLocale(locale) });
-}
+};
 
 /**
  * Check if the text is a valid date considering the format and locale
@@ -69,12 +69,20 @@ const isStrictValidDate = (text: string, format: string, locale: string) => {
   }
   const formattedDate = formatDate(date, format, { locale: getLocale(locale) });
   return text === formattedDate;
-}
+};
 
 const generateConfig: GenerateConfig<Date> = {
   // get
   getNow: () => new Date(),
-  getFixedDate: (string) => new Date(string),
+  getFixedDate: (string) => {
+    if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(string)) {
+      const date = parseDate(string, 'uuuu-M-dd', new Date());
+      if (isValid(date)) {
+        return date;
+      }
+    }
+    return new Date(string);
+  },
   getEndDate: (date) => endOfMonth(date),
   getWeekDay: (date) => getDay(date),
   getYear: (date) => getYear(date),
