@@ -3,6 +3,7 @@ import * as React from 'react';
 import type { GenerateConfig } from '../../generate';
 import type { InternalMode, Locale, PanelMode } from '../../interface';
 import { fillTime, isSame } from '../../utils/dateUtil';
+import { fillIndex } from '../../utils/miscUtil';
 import type { RangePickerProps } from '../RangePicker';
 
 export function offsetPanelDate<DateType = any>(
@@ -43,8 +44,8 @@ export default function useRangePickerValue<DateType extends object, ValueType e
   activeIndex: number,
   pickerMode: InternalMode,
   multiplePanel: boolean,
-  defaultPickerValue: ValueType = EMPTY_LIST as ValueType,
-  pickerValue: ValueType = EMPTY_LIST as ValueType,
+  defaultPickerValue?: ValueType | null,
+  pickerValue?: ValueType | null,
   // This is legacy from origin logic.
   // We will take `showTime.defaultValue` as the part of `pickerValue`
   timeDefaultValue: ValueType = EMPTY_LIST as ValueType,
@@ -58,50 +59,34 @@ export default function useRangePickerValue<DateType extends object, ValueType e
   // `activeIndex` must be valid to avoid getting empty `pickerValue`
   const mergedActiveIndex = activeIndex || 0;
   const [startCalendarValue, endCalendarValue] = calendarValue;
-  const activeCalendarValue = mergedActiveIndex === 0 ? startCalendarValue : endCalendarValue;
-  const inactiveCalendarValue = mergedActiveIndex === 0 ? endCalendarValue : startCalendarValue;
 
   // ===================== Picker Value =====================
   const getDefaultPickerValue = (index: number) => {
-    let now = generateConfig.getNow();
-    if (isTimePicker) {
-      now = fillTime(generateConfig, now);
+    const date = defaultPickerValue?.[index] || calendarValue[index];
+    if (date) {
+      return date;
     }
 
-    const calendarDate = index === 0 ? startCalendarValue : endCalendarValue;
-    return defaultPickerValue[index] || calendarDate || now;
+    const now = generateConfig.getNow();
+    return isTimePicker ? fillTime(generateConfig, now) : now;
   };
 
-  // Align `pickerValue` with `showTime.defaultValue`
-  const [startPickerValue, endPickerValue] = pickerValue;
-
   // PickerValue state
-  const [mergedStartPickerValue, setStartPickerValue] = useControlledState(
+  const [startPickerValue, setStartPickerValue] = useControlledState(
     () => getDefaultPickerValue(0),
-    startPickerValue,
+    pickerValue && pickerValue[0],
   );
 
-  const [mergedEndPickerValue, setEndPickerValue] = useControlledState(
+  const [endPickerValue, setEndPickerValue] = useControlledState(
     () => getDefaultPickerValue(1),
-    endPickerValue,
+    pickerValue && pickerValue[1],
   );
 
-  // Current PickerValue
-  const currentPickerValue = React.useMemo(() => {
-    const current = [mergedStartPickerValue, mergedEndPickerValue][mergedActiveIndex];
-
-    // Merge the `showTime.defaultValue` into `pickerValue`
-    return isTimePicker
-      ? current
-      : fillTime(generateConfig, current, timeDefaultValue[mergedActiveIndex]);
-  }, [
-    isTimePicker,
-    mergedStartPickerValue,
-    mergedEndPickerValue,
-    mergedActiveIndex,
-    generateConfig,
-    timeDefaultValue,
-  ]);
+  // A controlled null resets both panels. Keep partially specified ranges intact.
+  const panelDates: [DateType, DateType] =
+    pickerValue === null
+      ? [getDefaultPickerValue(0), getDefaultPickerValue(1)]
+      : [startPickerValue, endPickerValue];
 
   const setCurrentPickerValue = (
     nextPickerValue: DateType,
@@ -110,15 +95,13 @@ export default function useRangePickerValue<DateType extends object, ValueType e
     const updater = [setStartPickerValue, setEndPickerValue][mergedActiveIndex];
     updater(nextPickerValue);
 
-    const clone: [DateType, DateType] = [mergedStartPickerValue, mergedEndPickerValue];
-    clone[mergedActiveIndex] = nextPickerValue;
-
+    // Navigation moves the first visible panel, which can precede the end date.
+    const previous = source === 'panel' ? current : panelDate;
     if (
       onPickerValueChange &&
-      (!isSame(generateConfig, locale, mergedStartPickerValue, clone[0], pickerMode) ||
-        !isSame(generateConfig, locale, mergedEndPickerValue, clone[1], pickerMode))
+      !isSame(generateConfig, locale, previous, nextPickerValue, pickerMode)
     ) {
-      onPickerValueChange(clone, {
+      onPickerValueChange(fillIndex(panelDates, mergedActiveIndex, nextPickerValue), {
         source,
         range: mergedActiveIndex === 1 ? 'end' : 'start',
         mode: modes as any,
@@ -156,12 +139,43 @@ export default function useRangePickerValue<DateType extends object, ValueType e
     return endInPanels ? startDate : offsetPanelDate(generateConfig, pickerMode, endDate, -1);
   };
 
+  const getCalendarDate = (index: number) => {
+    if (index === 1 && endCalendarValue) {
+      return getEndDatePickerValue(startCalendarValue, endCalendarValue);
+    }
+    const date = startCalendarValue || endCalendarValue;
+    return date || (isTimePicker ? null : generateConfig.getNow());
+  };
+
+  const getBoundedDate = (date: DateType) => {
+    const first = minDate && generateConfig.isAfter(minDate, date) ? minDate : date;
+    const last = multiplePanel ? offsetPanelDate(generateConfig, pickerMode, first, 1) : first;
+    if (maxDate && generateConfig.isAfter(last, maxDate)) {
+      return multiplePanel ? offsetPanelDate(generateConfig, pickerMode, maxDate, -1) : maxDate;
+    }
+    return first;
+  };
+
+  const getVisibleDate = (index: number) =>
+    [startPickerValue, endPickerValue][index] ??
+    defaultPickerValue?.[index] ??
+    (isTimePicker ? getDefaultPickerValue(index) : getBoundedDate(getCalendarDate(index)));
+
+  const panelDate = panelDates[mergedActiveIndex];
+  const current = getVisibleDate(mergedActiveIndex);
+  const currentPickerValue = React.useMemo(() => {
+    // Merge the `showTime.defaultValue` into `pickerValue`
+    return isTimePicker
+      ? current
+      : fillTime(generateConfig, current, timeDefaultValue[mergedActiveIndex]);
+  }, [isTimePicker, current, mergedActiveIndex, generateConfig, timeDefaultValue]);
+
   // >>> When switch field, reset the picker value as prev field picker value
   const prevActiveIndexRef = React.useRef<number>(null);
   useLayoutEffect(() => {
     if (open) {
-      if (!defaultPickerValue[mergedActiveIndex]) {
-        let nextPickerValue: DateType = isTimePicker ? null : generateConfig.getNow();
+      if (!defaultPickerValue?.[mergedActiveIndex]) {
+        let nextPickerValue: DateType;
 
         /**
          * 1. If focus switches inside the open Picker, keep the current panels
@@ -178,36 +192,13 @@ export default function useRangePickerValue<DateType extends object, ValueType e
           prevActiveIndexRef.current !== mergedActiveIndex
         ) {
           // If from another field, not jump picker value
-          nextPickerValue = [mergedStartPickerValue, mergedEndPickerValue][mergedActiveIndex ^ 1];
-        } else if (activeCalendarValue) {
-          // Current field has value
-          nextPickerValue =
-            mergedActiveIndex === 0
-              ? startCalendarValue
-              : getEndDatePickerValue(startCalendarValue, endCalendarValue);
-        } else if (inactiveCalendarValue) {
-          // Current field has no value but another field has value
-          nextPickerValue = inactiveCalendarValue;
+          nextPickerValue = getVisibleDate(mergedActiveIndex ^ 1);
+        } else {
+          nextPickerValue = getCalendarDate(mergedActiveIndex);
         }
 
-        // Only sync when has value, this will sync in the `min-max` logic
         if (nextPickerValue) {
-          // nextPickerValue < minDate
-          if (minDate && generateConfig.isAfter(minDate, nextPickerValue)) {
-            nextPickerValue = minDate;
-          }
-
-          // maxDate < nextPickerValue
-          const offsetPickerValue = multiplePanel
-            ? offsetPanelDate(generateConfig, pickerMode, nextPickerValue, 1)
-            : nextPickerValue;
-          if (maxDate && generateConfig.isAfter(offsetPickerValue, maxDate)) {
-            nextPickerValue = multiplePanel
-              ? offsetPanelDate(generateConfig, pickerMode, maxDate, -1)
-              : maxDate;
-          }
-
-          setCurrentPickerValue(nextPickerValue, 'reset');
+          setCurrentPickerValue(getBoundedDate(nextPickerValue), 'reset');
         }
       }
     }

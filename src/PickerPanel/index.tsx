@@ -280,10 +280,10 @@ function PickerPanel<DateType extends object = any>(
 
   // >>> PickerValue
   // PickerValue is used to control the current displaying panel
-  const [mergedPickerValue, setInternalPickerValue] = useControlledState(
-    defaultPickerValue || mergedValue[0] || now,
-    pickerValue,
-  );
+  const initialPickerValue = defaultPickerValue || mergedValue[0] || now;
+  const [panelValue, setInternalPickerValue] = useControlledState(initialPickerValue, pickerValue);
+  const mergedPickerValue =
+    internalMode === 'time' ? panelValue : (panelValue ?? initialPickerValue);
 
   React.useEffect(() => {
     if (mergedValue[0] && !pickerValue) {

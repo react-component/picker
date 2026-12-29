@@ -45,6 +45,20 @@ describe('NewPicker.Range', () => {
   });
 
   describe('PickerValue', () => {
+    it('respects minDate when the controlled panel date is cleared', async () => {
+      const minDate = getDay('2000-01-01');
+      const { rerender } = render(
+        <DayRangePicker open minDate={minDate} pickerValue={getDay('2023-09-03')} />,
+      );
+      expect(document.querySelector('.rc-picker-header-view')).toHaveTextContent('2023年9月');
+
+      rerender(
+        <DayRangePicker open minDate={minDate} pickerValue={null} defaultPickerValue={null} />,
+      );
+      await waitFakeTimer();
+      expect(document.querySelector('.rc-picker-header-view')).toHaveTextContent('2000年1月');
+    });
+
     it('defaultPickerValue should reset every time when opened', () => {
       const { container } = render(
         <DayRangePicker
