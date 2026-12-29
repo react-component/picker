@@ -214,10 +214,11 @@ export default function TimePanelBody<DateType extends object = any>(
       return null;
     }
 
-    if (val === 'am' && !isAM(hour)) {
-      return generateConfig.setHour(triggerDateTmpl, hour - 12);
-    } else if (val === 'pm' && isAM(hour)) {
-      return generateConfig.setHour(triggerDateTmpl, hour + 12);
+    const templateHour = generateConfig.getHour(triggerDateTmpl);
+    if (val === 'am' && !isAM(templateHour)) {
+      return generateConfig.setHour(triggerDateTmpl, templateHour - 12);
+    } else if (val === 'pm' && isAM(templateHour)) {
+      return generateConfig.setHour(triggerDateTmpl, templateHour + 12);
     }
     return triggerDateTmpl;
   };

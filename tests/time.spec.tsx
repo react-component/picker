@@ -2,7 +2,14 @@ import { createEvent, fireEvent, render } from '@testing-library/react';
 import { resetWarned } from '@rc-component/util';
 import React from 'react';
 import dayjs from 'dayjs';
-import { DayPicker, DayPickerPanel, getDay, openPicker, selectCell } from './util/commonUtil';
+import {
+  confirmOK,
+  DayPicker,
+  DayPickerPanel,
+  getDay,
+  openPicker,
+  selectCell,
+} from './util/commonUtil';
 
 describe('Picker.Time', () => {
   beforeEach(() => {
@@ -25,6 +32,24 @@ describe('Picker.Time', () => {
     selectCell(3);
 
     expect(container.querySelector('input')).toHaveValue('1990-09-03 00:00');
+  });
+
+  it('uses the panel hour when selecting AM with an empty value', () => {
+    const onChange = jest.fn();
+    render(
+      <DayPicker
+        picker="time"
+        use12Hours
+        open
+        value={null}
+        defaultPickerValue={getDay('1990-09-03 15:42:13')}
+        onChange={onChange}
+      />,
+    );
+
+    selectCell('AM', 3);
+    confirmOK();
+    expect(onChange.mock.calls[0][0].format('HH:mm:ss')).toBe('03:42:13');
   });
 
   it('hover to show placeholder', async () => {
