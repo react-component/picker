@@ -8,6 +8,7 @@ const locale: Locale = {
   now: 'Praegu',
   backToToday: 'Tagasi tänase juurde',
   ok: 'OK',
+  next: 'Järgmine',
   clear: 'Tühista',
   week: 'Nädal',
   month: 'Kuu',

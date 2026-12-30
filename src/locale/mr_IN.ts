@@ -11,6 +11,7 @@ const locale: Locale = {
   now: 'आता',
   backToToday: 'आजवर परत जा',
   ok: 'ठीक आहे',
+  next: 'पुढे',
   clear: 'साफ करा',
   week: 'आठवडा',
   month: 'महिना',

@@ -8,6 +8,7 @@ const locale: Locale = {
   now: 'Сейчас',
   backToToday: 'Текущая дата',
   ok: 'ОК',
+  next: 'Далее',
   clear: 'Очистить',
   week: 'Неделя',
   month: 'Месяц',

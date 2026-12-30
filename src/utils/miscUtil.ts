@@ -75,7 +75,8 @@ export function getFromDate<DateType>(
   triggeredFields: number[],
   activeIndex: number,
 ) {
-  const firstValuedIndex = triggeredFields.find((index) => calendarValues[index]);
-
-  return activeIndex !== firstValuedIndex ? calendarValues[firstValuedIndex] : undefined;
+  const otherIndex = triggeredFields.find(
+    (index) => index !== activeIndex && calendarValues[index],
+  );
+  return calendarValues[otherIndex];
 }

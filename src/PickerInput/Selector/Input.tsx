@@ -26,6 +26,7 @@ export interface InputRef extends PickerRef {
 }
 
 export interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange'> {
+  'date-range'?: 'start' | 'end';
   format?: string;
   validateFormat: (value: string) => boolean;
   active?: boolean;
@@ -130,10 +131,10 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
 
   // ======================== Change ========================
   /**
-   * Triggered by paste, keyDown and focus to show format
+   * Range fields must also invalidate incomplete masked edits before submission.
    */
   const triggerInputChange = useEvent((text: string) => {
-    if (validateFormat(text)) {
+    if (props['date-range'] || validateFormat(text)) {
       onChange(text);
     }
     setInputValue(text);
@@ -350,7 +351,7 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
 
     // Reset with format if not match
     if (!maskFormat.match(inputValue)) {
-      triggerInputChange(format);
+      setInputValue(format);
       return;
     }
 
@@ -374,7 +375,6 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
     selectionStart,
     selectionEnd,
     forceSelectionSyncMark,
-    triggerInputChange,
   ]);
 
   // ======================== Render ========================
@@ -398,6 +398,8 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
         {
           [`${inputPrefixCls}-active`]: active && showActiveCls,
           [`${inputPrefixCls}-placeholder`]: helped,
+          [`${inputPrefixCls}-invalid`]:
+            props['date-range'] && invalid && !helped && inputValue === value,
         },
         className,
       )}

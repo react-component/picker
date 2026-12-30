@@ -8,6 +8,7 @@ const locale: Locale = {
   now: 'Одоо',
   backToToday: 'Өнөөдөрлүү буцах',
   ok: 'OK',
+  next: 'Дараах',
   clear: 'Цэвэрлэх',
   week: 'Долоо хоног',
   month: 'Сар',

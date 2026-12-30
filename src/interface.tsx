@@ -60,6 +60,7 @@ export type Locale = {
   now: string;
   backToToday: string;
   ok: string;
+  next?: string;
   timeSelect: string;
   dateSelect: string;
   weekSelect?: string;

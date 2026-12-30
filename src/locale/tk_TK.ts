@@ -8,6 +8,7 @@ const locale: Locale = {
   now: 'Şuwagt',
   backToToday: 'Şugüne gaýt',
   ok: 'Bolýar',
+  next: 'Indiki',
   clear: 'Arassala',
   month: 'Aý',
   week: 'Hepde',

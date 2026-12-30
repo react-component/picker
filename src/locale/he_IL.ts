@@ -8,6 +8,7 @@ const locale: Locale = {
   now: 'עכשיו',
   backToToday: 'חזור להיום',
   ok: 'אישור',
+  next: 'הבא',
   clear: 'איפוס',
   week: 'שבוע',
   month: 'חודש',

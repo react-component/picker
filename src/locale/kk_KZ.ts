@@ -8,6 +8,7 @@ const locale: Locale = {
   now: 'Қазір',
   backToToday: 'Ағымдағы күн',
   ok: 'Таңдау',
+  next: 'Келесі',
   clear: 'Таза',
   week: 'Апта',
   month: 'Ай',

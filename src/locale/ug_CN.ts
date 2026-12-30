@@ -8,6 +8,7 @@ const locale: Locale = {
   now: 'ھازىر',
   backToToday: 'بۈگۈنگە قايتىش',
   ok: 'مۇقىملاشتۇرۇش',
+  next: 'كېيىنكى',
   timeSelect: 'ۋاقىت تاللاش',
   dateSelect: 'كۈن تاللاش',
   clear: 'تازىلاش',

@@ -8,6 +8,7 @@ const locale: Locale = {
   now: 'ឥឡូវ​នេះ',
   backToToday: 'ត្រលប់ទៅថ្ងៃនេះ',
   ok: 'កំណត់',
+  next: 'បន្ទាប់',
   timeSelect: 'រយៈពេលជ្រើសរើស',
   dateSelect: 'ជ្រើសរើសកាលបរិច្ឆេទ',
   weekSelect: 'ជ្រើសរើសសប្តាហ៍',

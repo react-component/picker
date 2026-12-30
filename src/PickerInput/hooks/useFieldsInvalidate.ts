@@ -1,5 +1,6 @@
-import { fillIndex } from '../../utils/miscUtil';
+import { useSyncState } from '@rc-component/util';
 import * as React from 'react';
+import { fillIndex } from '../../utils/miscUtil';
 import type useInvalidate from './useInvalidate';
 
 /**
@@ -8,19 +9,22 @@ import type useInvalidate from './useInvalidate';
 export default function useFieldsInvalidate<DateType extends object, ValueType extends DateType[]>(
   calendarValue: ValueType,
   isInvalidateDate: ReturnType<typeof useInvalidate<DateType>>,
-  allowEmpty: boolean[] = [],
+  range = false,
 ) {
-  const [fieldsInvalidates, setFieldsInvalidates] = React.useState<[boolean, boolean]>([
+  const [getInputInvalidates, setFieldsInvalidates] = useSyncState<[boolean, boolean]>([
     false,
     false,
   ]);
+  const fieldsInvalidates = getInputInvalidates();
 
   const onSelectorInvalid = (invalid: boolean, index: number) => {
-    setFieldsInvalidates((ori) => fillIndex(ori, index, invalid));
+    if (getInputInvalidates()[index] !== invalid) {
+      setFieldsInvalidates((ori) => fillIndex(ori, index, invalid));
+    }
   };
 
   /**
-   * For the Selector Input to mark as `aria-disabled`
+   * For the Selector Input to mark as `aria-invalid`
    */
   const submitInvalidates = React.useMemo(() => {
     return fieldsInvalidates.map((invalid, index) => {
@@ -36,19 +40,12 @@ export default function useFieldsInvalidate<DateType extends object, ValueType e
         return false;
       }
 
-      // Not allow empty
-      if (!allowEmpty[index] && !current) {
-        return true;
-      }
-
-      // Invalidate
-      if (current && isInvalidateDate(current, { activeIndex: index })) {
-        return true;
-      }
-
-      return false;
+      return isInvalidateDate(current, {
+        activeIndex: index,
+        from: range && index === 1 ? calendarValue[0] : undefined,
+      });
     }) as [boolean, boolean];
-  }, [calendarValue, fieldsInvalidates, isInvalidateDate, allowEmpty]);
+  }, [calendarValue, fieldsInvalidates, isInvalidateDate, range]);
 
-  return [submitInvalidates, onSelectorInvalid] as const;
+  return [submitInvalidates, onSelectorInvalid, getInputInvalidates] as const;
 }

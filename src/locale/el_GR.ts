@@ -8,6 +8,7 @@ const locale: Locale = {
   now: 'Τώρα',
   backToToday: 'Πίσω στη σημερινή μέρα',
   ok: 'OK',
+  next: 'Επόμενο',
   clear: 'Καθαρισμός',
   week: 'Εβδομάδα',
   month: 'Μήνας',

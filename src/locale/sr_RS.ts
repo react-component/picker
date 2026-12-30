@@ -8,6 +8,7 @@ const locale: Locale = {
   now: 'Sada',
   backToToday: 'Vrati se na danas',
   ok: 'U redu',
+  next: 'Sledeće',
   clear: 'Obriši',
   week: 'Nedelja',
   month: 'Mesec',

@@ -8,6 +8,7 @@ const locale: Locale = {
   now: '現在時刻',
   backToToday: '今日に戻る',
   ok: '確定',
+  next: '次',
   timeSelect: '時間を選択',
   dateSelect: '日時を選択',
   weekSelect: '週を選択',

@@ -8,6 +8,7 @@ const locale: Locale = {
   now: 'Nu',
   backToToday: 'Gå til i dag',
   ok: 'OK',
+  next: 'Næste',
   clear: 'Ryd',
   week: 'Uge',
   month: 'Måned',

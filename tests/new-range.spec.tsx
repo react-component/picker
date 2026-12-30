@@ -725,7 +725,7 @@ describe('NewPicker.Range', () => {
       expect(onChange).toHaveBeenCalledWith(expect.anything(), ['06:00:00', '11:00:00']);
     });
 
-    it('Field switch should be locked even when the field already has the values', () => {
+    it('keeps edits to an existing range pending across field switches', () => {
       const onChange = jest.fn();
 
       const { container } = render(<DayRangePicker onChange={onChange} showTime />);
@@ -745,13 +745,11 @@ describe('NewPicker.Range', () => {
       openPicker(container, 0);
       selectCell(1);
       openPicker(container, 1);
-      expect(container.querySelectorAll('input')[0]).toHaveFocus();
-      expect(container.querySelectorAll('input')[1]).not.toHaveFocus();
-
-      fireEvent.click(document.querySelector('.rc-picker-ok'));
-      openPicker(container, 1);
       expect(container.querySelectorAll('input')[1]).toHaveFocus();
       selectCell(2);
+      fireEvent.keyDown(container.querySelectorAll('input')[1], { key: 'Tab', shiftKey: true });
+      openPicker(container, 0);
+      expect(onChange).not.toHaveBeenCalled();
       fireEvent.click(document.querySelector('.rc-picker-ok'));
       expect(onChange).toHaveBeenCalledWith(expect.anything(), [
         '1990-09-01 00:00:00',
@@ -943,6 +941,20 @@ describe('NewPicker.Range', () => {
         {...props}
       />
     );
+
+    it('does not submit a masked date after a segment has been deleted', () => {
+      const onChange = jest.fn();
+      const { container } = render(<Demo onChange={onChange} />);
+      openPicker(container);
+      selectCell(10);
+      const end = container.querySelectorAll('input')[1];
+      fireEvent.paste(end, { clipboardData: { getData: () => '19900915' } });
+      expect(end).toHaveValue('19900915');
+      fireEvent.keyDown(end, { key: 'Backspace' });
+      fireEvent.keyDown(end, { key: 'Tab' });
+      closePicker(container);
+      expect(onChange).not.toHaveBeenCalled();
+    });
 
     it('key selection', () => {
       const { container } = render(<Demo />);

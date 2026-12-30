@@ -8,6 +8,7 @@ const locale: Locale = {
   now: '현재 시각',
   backToToday: '오늘로 돌아가기',
   ok: '확인',
+  next: '다음',
   clear: '지우기',
   week: '주',
   month: '월',

@@ -316,6 +316,7 @@ describe('Picker.Range', () => {
       const { baseElement } = render(<DayRangePicker showTime disabled={[false, true]} />);
       expect(baseElement.querySelectorAll('.rc-picker-input')).toHaveLength(2);
       fireEvent.click(baseElement.querySelectorAll('.rc-picker-input')[0]);
+      expect(baseElement.querySelector('.rc-picker-ok')).toHaveTextContent('确定');
       expect(baseElement.querySelector('.rc-picker-dropdown-hidden')).toBeFalsy();
       fireEvent.click(baseElement.querySelector('.rc-picker-cell-inner'));
       fireEvent.click(baseElement.querySelector('.rc-picker-ok'));
@@ -915,6 +916,110 @@ describe('Picker.Range', () => {
     expect(onBlur.mock.invocationCallOrder[0]).toBeLessThan(onFocus.mock.invocationCallOrder[0]);
   });
 
+  it('allows keyboard focus to move between empty fields in either direction', () => {
+    const onChange = jest.fn();
+    const { container } = render(<DayRangePicker onChange={onChange} />);
+    const [start, end] = container.querySelectorAll('input');
+
+    triggerFocus(start);
+    fireEvent.keyDown(start, { key: 'Tab' });
+    triggerFocus(end);
+    expect(end).toHaveFocus();
+    fireEvent.keyDown(end, { key: 'Tab', shiftKey: true });
+    triggerFocus(start);
+    expect(start).toHaveFocus();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it.each(['', '1990-09-150'])('does not submit a stale end date after typing "%s"', (text) => {
+    const onChange = jest.fn();
+    const { container } = render(<DayRangePicker onChange={onChange} />);
+    openPicker(container);
+    inputValue('1990-09-10');
+    openPicker(container, 1);
+    inputValue('1990-09-15', 1);
+    inputValue(text, 1);
+    fireEvent.keyDown(container.querySelectorAll('input')[1], { key: 'Tab' });
+    closePicker(container);
+
+    expect(onChange).not.toHaveBeenCalled();
+    matchValues(container, '', '');
+  });
+
+  it('restores the committed range when the new start makes the end invalid', () => {
+    const onChange = jest.fn();
+    const { container } = render(
+      <DayRangePicker
+        defaultValue={[getDay('1990-09-10'), getDay('1990-09-15')]}
+        disabledDate={(date, { from }) => !!from && Math.abs(date.diff(from, 'day')) >= 7}
+        onChange={onChange}
+      />,
+    );
+    openPicker(container);
+    selectCell(1);
+    expect(container.querySelectorAll('input')[1]).toHaveAttribute('aria-invalid', 'true');
+    expect(container.querySelector('.rc-picker-input-end')).toHaveClass('rc-picker-input-invalid');
+    closePicker(container);
+    expect(onChange).not.toHaveBeenCalled();
+    matchValues(container, '1990-09-10', '1990-09-15');
+  });
+
+  it('restores a cleared required date after switching fields and closing', () => {
+    const { container } = render(
+      <DayRangePicker defaultValue={[getDay('1990-09-10'), getDay('1990-09-15')]} />,
+    );
+    openPicker(container);
+    inputValue('');
+    openPicker(container, 1);
+    closePicker(container);
+    matchValues(container, '1990-09-10', '1990-09-15');
+  });
+
+  it('allows a valid edit after discarding invalid text in the other field', () => {
+    const onChange = jest.fn();
+    const { container } = render(
+      <DayRangePicker
+        defaultValue={[getDay('1990-09-10'), getDay('1990-09-15')]}
+        onChange={onChange}
+      />,
+    );
+    openPicker(container);
+    inputValue('invalid');
+    expect(container.querySelector('.rc-picker-input-start')).not.toHaveClass(
+      'rc-picker-input-invalid',
+    );
+    openPicker(container, 1);
+    selectCell(16);
+    expect(onChange).toHaveBeenCalledWith(expect.anything(), ['1990-09-10', '1990-09-16']);
+  });
+
+  it('keeps date restrictions when switching back to the first field', () => {
+    const { container } = render(
+      <DayRangePicker
+        showTime
+        disabledDate={(date, { from }) => !!from && Math.abs(date.diff(from, 'day')) >= 7}
+      />,
+    );
+    openPicker(container);
+    selectCell(10);
+    openPicker(container, 1);
+    selectCell(13);
+    openPicker(container);
+    expect(findCell(1)).toHaveClass('rc-picker-cell-disabled');
+    expect(findCell(10)).not.toHaveClass('rc-picker-cell-disabled');
+  });
+
+  it('keeps an optional end empty when cleared before blur', () => {
+    const onChange = jest.fn();
+    const { container } = render(<DayRangePicker allowEmpty={[false, true]} onChange={onChange} />);
+    openPicker(container);
+    selectCell(10);
+    inputValue('1990-09-15', 1);
+    inputValue('', 1);
+    closePicker(container);
+    expect(onChange).toHaveBeenCalledWith([expect.anything(), null], ['1990-09-10', '']);
+  });
+
   it('should keep focus outside after editing the start field', async () => {
     const { container, getByRole } = render(
       <>
@@ -970,6 +1075,7 @@ describe('Picker.Range', () => {
     openPicker(container);
 
     // Not trigger when not value
+    expect(document.querySelector('.rc-picker-ok')).toHaveTextContent('下一步');
     expect(document.querySelector<HTMLButtonElement>('.rc-picker-ok').disabled).toBeTruthy();
     expect(onCalendarChange).not.toHaveBeenCalled();
 
@@ -989,6 +1095,7 @@ describe('Picker.Range', () => {
     onOk.mockClear();
 
     // Trigger when end Ok'd
+    expect(document.querySelector('.rc-picker-ok')).toHaveTextContent('确定');
     onCalendarChange.mockReset();
     selectCell(23);
     expect(onCalendarChange).toHaveBeenCalledWith(
@@ -998,6 +1105,23 @@ describe('Picker.Range', () => {
     );
     fireEvent.click(document.querySelector('.rc-picker-ok'));
     expect(onOk).toHaveBeenCalledWith([expect.anything(), expect.anything()]);
+  });
+
+  it('does not commit an existing date range after only clicking Next', () => {
+    const onChange = jest.fn();
+    const { container } = render(
+      <DayRangePicker
+        showTime
+        defaultValue={[getDay('1990-09-10'), getDay('1990-09-15')]}
+        onChange={onChange}
+      />,
+    );
+    openPicker(container);
+    selectCell(11);
+    fireEvent.click(document.querySelector('.rc-picker-ok'));
+    closePicker(container);
+    expect(onChange).not.toHaveBeenCalled();
+    matchValues(container, '1990-09-10 00:00:00', '1990-09-15 00:00:00');
   });
 
   it('datetime will reset by blur', () => {
@@ -2263,7 +2387,7 @@ describe('Picker.Range', () => {
     );
   });
 
-  it('should lock unconfirmed start focus in shadow dom', () => {
+  it('keeps the draft when switching fields in shadow dom', () => {
     const shadowRoot = renderShadow({ showTime: true, needConfirm: true });
     const [startInput, endInput] = shadowRoot.querySelectorAll<HTMLInputElement>('input');
 
@@ -2273,12 +2397,10 @@ describe('Picker.Range', () => {
     selectCell(11);
     expect(shadowRoot.activeElement).toBe(startInput);
 
-    // An unconfirmed field cannot switch, so focus should return to start.
-    // 未确认的 field 不允许切换，因此焦点应回到开始输入框。
     openPicker(shadowRoot, 1);
 
-    expect(shadowRoot.activeElement).not.toBe(endInput);
-    expect(shadowRoot.activeElement).toBe(startInput);
+    expect(shadowRoot.activeElement).toBe(endInput);
+    expect(startInput).toHaveValue('1990-09-11 00:00:00');
   });
 
   it('should keep unconfirmed value when focus moves between shadow input and popup', async () => {
@@ -2319,20 +2441,20 @@ describe('Picker.Range', () => {
     expect(isOpen()).toBeTruthy();
   });
 
-  it('should not click to focus on next field if first field is not confirm', () => {
-    const onCalendarChange = jest.fn();
-    const { container } = render(
-      <DayRangePicker onCalendarChange={onCalendarChange} showTime needConfirm />,
-    );
-
-    // Select first field
-    openPicker(container, 0);
-    selectCell(11);
-    expect(onCalendarChange).toHaveBeenCalled();
-
-    // Not click confirm and click next field
-    openPicker(container, 1);
-    expect(container.querySelectorAll('.rc-picker-input')[0]).toHaveClass('rc-picker-input-active');
+  it.each([0, 1])('allows switching from field %i before confirming the range', (index) => {
+    const onChange = jest.fn();
+    const { container } = render(<DayRangePicker showTime onChange={onChange} />);
+    openPicker(container, index);
+    selectCell(index ? 15 : 10);
+    openPicker(container, 1 - index);
+    expect(container.querySelectorAll('input')[1 - index]).toHaveFocus();
+    selectCell(index ? 10 : 15);
+    expect(onChange).not.toHaveBeenCalled();
+    const ok = document.querySelector('.rc-picker-ok');
+    expect(ok).toHaveTextContent('确定');
+    fireEvent.click(ok);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0][1]).toEqual(['1990-09-10 00:00:00', '1990-09-15 00:00:00']);
   });
 
   // https://github.com/ant-design/ant-design/issues/57728
@@ -2353,7 +2475,7 @@ describe('Picker.Range', () => {
     expect(document.activeElement).toBe(endInput);
     expect(container.querySelectorAll('.rc-picker-input')[1]).toHaveClass('rc-picker-input-active');
     expect(isOpen()).toBeTruthy();
-    expect(startInput).toHaveValue('');
+    expect(startInput).toHaveValue('1990-09-05 00:00:00');
 
     openPicker(container);
 
@@ -2440,13 +2562,12 @@ describe('Picker.Range', () => {
     openPicker(container);
     selectCell(10);
 
-    // The edited start is no longer confirmed, so end cannot take focus.
-    // start 修改后不再是已确认状态，因此不能切换焦点到 end。
     openPicker(container, 1);
 
-    expect(startInput).toHaveFocus();
-    expect(endInput).not.toHaveFocus();
-    expect(container.querySelectorAll('.rc-picker-input')[0]).toHaveClass('rc-picker-input-active');
+    expect(endInput).toHaveFocus();
+    expect(startInput).toHaveValue('1990-09-10 00:00:00');
+    closePicker(container);
+    expect(startInput).toHaveValue('');
     expect(onChange).not.toHaveBeenCalled();
   });
 

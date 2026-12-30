@@ -18,14 +18,7 @@ export type RangeValueChangeSource =
 
 /** Resolved operation for one field interaction. / 一次 field 交互最终执行的操作。 */
 export type RangeValueChangeAction =
-  | 'modify'
-  | 'submitCurrent'
-  | 'switchNext'
-  | 'finish'
-  | 'abort'
-  | 'resetCurrent'
-  | 'resetCurrentAndSwitchNext'
-  | 'resetAll';
+  'modify' | 'submitCurrent' | 'switchNext' | 'abort' | 'focus' | 'resetAll';
 
 /** Receive a field interaction and its optional value. / 接收 field 交互及可选变更值。 */
 export type TriggerChange<FieldValue> = (
@@ -96,11 +89,9 @@ interface TriggeredField {
  *   non-cancel event starts a new interaction from its field.
  *   没有当前 field 时，`popupClose` 解析为 `resetAll`；其余非撤销事件从
  *   对应 field 开始新一轮交互。
- * - `field-switch` advances exactly one field in circular order. `needConfirm`
- *   locks an unconfirmed non-empty field unless it allows empty; an allow-empty
- *   field is reset before advancing.
- *   `field-switch` 只允许按循环顺序推进一个 field。`needConfirm` 会锁定未确认
- *   且非空的 field；允许空值时先重置再推进。
+ * - `field-switch` keeps drafts without confirming them. Empty required
+ *   fields still need a visit before the range can be submitted.
+ *   切换输入框保留草稿，不触发确认。必填的空值仍需补选。
  * - Other sources must target the current field. `input` and
  *   `panel-intermediate` modify it; `remove` explicitly submits the removed
  *   value even when the field does not allow empty. `panel-final` advances only
@@ -113,11 +104,9 @@ interface TriggeredField {
  *   `keyboard-submit` 与 `confirm` 仅在有值或允许空值时推进。
  * - `popupClose` finishes an untouched interaction. Without confirmation it
  *   submits a valid field; with confirmation it submits only after every field
- *   has participated, otherwise it resets all temporary values. A modified
- *   allow-empty field is reset before the final submit.
- *   `popupClose` 会直接结束未修改的交互。无需确认时提交有效 field；需要确认时
- *   仅在所有 field 都参与过后提交，否则重置全部临时值。当前 field 已修改且
- *   允许为空时，会先重置当前值再完成提交。
+ *   has participated and the previous field was confirmed.
+ *   `popupClose` 结束未修改的交互。需要确认时，仅在前一个字段已确认且
+ *   当前字段未修改时允许提交。
  *
  * Action execution / Action 执行：
  *
@@ -127,15 +116,9 @@ interface TriggeredField {
  *   局部提交当前 field，但不推进。
  * - `switchNext`: submit the current field and advance to the next field.
  *   提交当前 field 并推进到下一个 field。
- * - `finish`: end an interaction in which no field was modified without
- *   resetting values. / 结束所有 field 均未修改的交互，不重置任何值。
  * - `abort`: stop without changing any state.
  *   直接短路，不改变任何状态。
- * - `resetCurrent`: discard only the current field.
- *   仅撤销当前 field。
- * - `resetCurrentAndSwitchNext`: discard the current temporary value and
- *   advance without submitting. Revisiting a field starts a new round.
- *   撤销当前临时值并直接推进，不触发提交；再次进入已访问 field 时开启新一轮。
+ * - `focus`: switch fields without submitting. / 仅切换焦点，不提交。
  * - `resetAll`: discard all temporary values and end the interaction.
  *   撤销全部临时值并结束本轮交互。
  */
@@ -220,12 +203,12 @@ export default function useRangeValueChange<FieldValue = unknown>(
   // Index and focus transitions are handled by the resolved action.
   // 提交当前 field，并返回本轮是否已经完成。index 与焦点切换由解析后的
   // action 负责。
-  const submitField = (index: number) => {
+  const submitField = (index: number, closingInput = false) => {
     recordTriggeredField(index);
 
     // Trigger final change after every field has participated once.
     // 所有 field 都参与过一次后，触发最终 change。
-    const allFieldsTriggered = triggeredFieldsRef.current.length >= fieldCount;
+    const allFieldsTriggered = closingInput || triggeredFieldsRef.current.length >= fieldCount;
     flushSubmit(index, allFieldsTriggered);
 
     if (allFieldsTriggered) {
@@ -258,8 +241,7 @@ export default function useRangeValueChange<FieldValue = unknown>(
 
     const currentValue = value === undefined ? getCalendarValue()[currentIndex] : value;
     const currentEmpty = currentValue === null || currentValue === undefined;
-    const canSwitch = !currentEmpty || allowEmpty[currentIndex];
-    const canSubmit = source === 'remove' || canSwitch;
+    const canSubmit = source === 'remove' || !currentEmpty || allowEmpty[currentIndex];
 
     if (source === 'field-switch') {
       if (index === currentIndex) {
@@ -271,31 +253,7 @@ export default function useRangeValueChange<FieldValue = unknown>(
         return 'abort';
       }
 
-      const nextFieldTriggered = triggeredFieldsRef.current.some(
-        (field) => field.index === nextIndex,
-      );
-
-      if (needConfirm) {
-        if (confirmedIndexRef.current === currentIndex) {
-          return 'switchNext';
-        }
-
-        // An allowEmpty field may be left without confirmation. Discard any
-        // unconfirmed CalendarValue before moving to the next field.
-        // allowEmpty field 可以在未确认时离开；切换前需要丢弃未确认的
-        // CalendarValue，再进入下一个 field。
-        return allowEmpty[currentIndex] ? 'resetCurrentAndSwitchNext' : 'abort';
-      }
-
-      if (canSwitch) {
-        return 'switchNext';
-      }
-
-      // Revisiting the next field starts another circular round. Discard the
-      // invalid current field and finish the old round before entering it.
-      // 再次进入已触发的 next field 表示开始新一轮循环。进入前先丢弃当前
-      // 无效 field，并结束旧的一轮。
-      return nextFieldTriggered ? 'resetCurrentAndSwitchNext' : 'resetCurrent';
+      return 'focus';
     }
 
     if (index !== currentIndex) {
@@ -306,26 +264,20 @@ export default function useRangeValueChange<FieldValue = unknown>(
       const interactionModified = triggeredFieldsRef.current.some((field) => field.modified);
 
       if (!interactionModified) {
-        return 'finish';
+        return 'resetAll';
       }
 
       if (needConfirm) {
         const currentModified = triggeredFieldsRef.current.some(
           (field) => field.index === currentIndex && field.modified,
         );
-        const allFieldsTriggered = triggeredFieldsRef.current.length >= fieldCount;
-
-        // Closing the popup ends the interaction instead of advancing to an
-        // unvisited field. When the current field allows empty, discard its
-        // unconfirmed value before finishing the round.
-        // 关闭 popup 用于结束交互，不应继续推进到尚未访问的 field。当前
-        // field 允许为空时，先丢弃未确认值，再结束本轮。
-        if (!allFieldsTriggered || !canSwitch) {
+        if (
+          confirmedIndexRef.current === null ||
+          confirmedIndexRef.current === currentIndex ||
+          currentModified ||
+          !canSubmit
+        ) {
           return 'resetAll';
-        }
-
-        if (currentModified) {
-          return allowEmpty[currentIndex] ? 'resetCurrentAndSwitchNext' : 'resetAll';
         }
 
         return 'switchNext';
@@ -425,71 +377,32 @@ export default function useRangeValueChange<FieldValue = unknown>(
             source === 'panel-final' ||
             (source === 'popupClose' && !isLastInputRef.current);
 
-          const allFieldsTriggered = submitField(actionIndex);
+          const allFieldsTriggered = submitField(
+            actionIndex,
+            source === 'popupClose' && isLastInputRef.current,
+          );
 
-          if (allFieldsTriggered && source === 'field-switch') {
-            // The focus switch finishes the previous round and also starts a
-            // new round from its target field.
-            // 本次 focus 切换既结束上一轮，也以目标 field 开始新一轮。
-            setCurrentIndex(index);
-            setForceFocus(false);
-          } else if (!allFieldsTriggered) {
+          if (!allFieldsTriggered) {
             const nextIndex = (actionIndex + 1) % fieldCount;
             setCurrentIndex(nextIndex);
             setForceFocus(forceFocus);
           }
 
-          if (source === 'field-switch') {
-            recordTriggeredField(index, false);
-          }
           break;
         }
 
-        case 'finish':
-          reset();
-          break;
-
-        case 'resetCurrent':
-          resetValue(actionIndex);
-          if (confirmedIndexRef.current === actionIndex) {
-            confirmedIndexRef.current = null;
-          }
-          triggeredFieldsRef.current = triggeredFieldsRef.current.filter(
-            (field) => field.index !== actionIndex,
-          );
-          break;
-
-        case 'resetCurrentAndSwitchNext': {
-          resetValue(actionIndex);
-          if (confirmedIndexRef.current === actionIndex) {
-            confirmedIndexRef.current = null;
-          }
-
-          if (source === 'field-switch') {
-            const nextFieldTriggered = triggeredFieldsRef.current.some(
-              (field) => field.index === index,
+        case 'focus':
+          // An empty required field must still be selected after moving to its peer.
+          if (!getCalendarValue()[actionIndex] && !allowEmpty[actionIndex]) {
+            triggeredFieldsRef.current = triggeredFieldsRef.current.filter(
+              (field) => field.index !== actionIndex,
             );
-
-            // A reset never submits or checks whether all fields were handled.
-            // Revisiting the target discards the old round before starting the
-            // next one from that target.
-            // reset 不触发提交，也不判断所有 field 是否已处理。再次进入目标
-            // field 时丢弃旧一轮记录，并从该 field 开启新一轮。
-            if (nextFieldTriggered) {
-              triggeredFieldsRef.current = [];
-            }
-
-            setCurrentIndex(index);
-            setForceFocus(false);
-            recordTriggeredField(index, false);
-          } else {
-            // Closing the popup ends the whole Picker interaction instead of
-            // focusing the next field.
-            // 关闭 popup 表示结束整个 Picker 交互，因此不再聚焦下一个 field。
-            reset();
           }
+          flushSubmit(actionIndex, false);
+          setCurrentIndex(index);
+          setForceFocus(false);
+          recordTriggeredField(index);
           break;
-        }
 
         case 'resetAll':
           resetValue();

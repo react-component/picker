@@ -299,8 +299,8 @@ export default function useRangeValue<ValueType extends DateType[], DateType ext
     const nextSubmitValue = fillIndex(submitValue(), index, getCalendarValue()[index]);
     setSubmitValue(nextSubmitValue);
 
-    if (needTriggerChange) {
-      triggerSubmit();
+    if (needTriggerChange && !triggerSubmit()) {
+      resetValue();
     }
   });
 

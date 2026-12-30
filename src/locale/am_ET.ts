@@ -6,6 +6,7 @@ const locale: Locale = {
   now: 'አሁን',
   backToToday: 'ወደ ዛሬ ተመለስ',
   ok: 'እሺ',
+  next: 'ቀጣይ',
   clear: 'አንፃ',
   week: 'ሳምንት',
   month: 'ወር',

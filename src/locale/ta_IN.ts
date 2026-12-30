@@ -8,6 +8,7 @@ const locale: Locale = {
   now: 'இப்போது',
   backToToday: 'இன்றுக்கு திரும்பு',
   ok: 'சரி',
+  next: 'அடுத்தது',
   clear: 'அழி',
   week: 'வாரம்',
   month: 'மாதம்',
