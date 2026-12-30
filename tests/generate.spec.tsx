@@ -9,6 +9,7 @@ import { getMoment } from './util/commonUtil';
 import 'dayjs/locale/zh-cn';
 import 'dayjs/locale/ko';
 import 'dayjs/locale/fr';
+import 'dayjs/locale/tl-ph';
 import type { GenerateConfig } from '../src/generate';
 
 describe('Picker.Generate', () => {
@@ -312,6 +313,18 @@ describe('Generate:dayjs', () => {
 
       expect(date?.format('YYYY-MM-DD')).toBe(expected);
       expect(date?.locale()).toBe('fr');
+      expect(dayjs.locale()).toBe('en');
+    });
+
+    it('formats and parses tl_PH with the tl-ph dayjs locale', () => {
+      const date = dayjsGenerateConfig.locale.parse('tl_PH', 'Enero 12, 2026', [
+        'MMMM D, YYYY',
+      ]);
+
+      expect(date?.format('YYYY-MM-DD')).toBe('2026-01-12');
+      expect(dayjsGenerateConfig.locale.format('tl_PH', date!, 'MMMM D, YYYY')).toBe(
+        'Enero 12, 2026',
+      );
       expect(dayjs.locale()).toBe('en');
     });
 

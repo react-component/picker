@@ -18,6 +18,11 @@ const locale: Locale = {
   monthSelect: 'Pumili ng buwan',
   yearSelect: 'Pumili ng taon',
   decadeSelect: 'Pumili ng dekada',
+  hourSelect: 'Pumili ng oras',
+  minuteSelect: 'Pumili ng minuto',
+  secondSelect: 'Pumili ng segundo',
+  millisecondSelect: 'Pumili ng millisecond',
+  meridiemSelect: 'Pumili ng AM/PM',
 
   previousMonth: 'Nakaraang buwan',
   nextMonth: 'Susunod na buwan',
