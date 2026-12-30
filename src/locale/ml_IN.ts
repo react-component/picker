@@ -18,6 +18,11 @@ const locale: Locale = {
   monthSelect: 'മാസം തിരഞ്ഞെടുക്കുക',
   yearSelect: 'വർഷം തിരഞ്ഞെടുക്കുക',
   decadeSelect: 'ദശാബ്ദം തിരഞ്ഞെടുക്കുക',
+  hourSelect: 'മണിക്കൂർ തിരഞ്ഞെടുക്കുക',
+  minuteSelect: 'മിനിറ്റ് തിരഞ്ഞെടുക്കുക',
+  secondSelect: 'സെക്കൻഡ് തിരഞ്ഞെടുക്കുക',
+  millisecondSelect: 'മില്ലിസെക്കൻഡ് തിരഞ്ഞെടുക്കുക',
+  meridiemSelect: 'AM അല്ലെങ്കിൽ PM തിരഞ്ഞെടുക്കുക',
 
   previousMonth: 'കഴിഞ്ഞ മാസം',
   nextMonth: 'അടുത്ത മാസം',
