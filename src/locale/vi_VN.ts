@@ -8,6 +8,7 @@ const locale: Locale = {
   now: 'Bây giờ',
   backToToday: 'Trở về hôm nay',
   ok: 'OK',
+  next: 'Tiếp',
   clear: 'Xóa',
   week: 'Tuần',
   month: 'Tháng',

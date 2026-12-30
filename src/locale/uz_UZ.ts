@@ -8,6 +8,7 @@ const locale: Locale = {
   now: 'Hozir',
   backToToday: 'Bugunga qaytish',
   ok: 'OK',
+  next: 'Keyingi',
   clear: 'Toza',
   week: 'Xafta',
   month: 'Oy',

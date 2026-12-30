@@ -313,12 +313,23 @@ function RangePicker<DateType extends object = any>(
     isInvalidateDate,
   );
 
+  const [submitInvalidates, onSelectorInvalid, getInputInvalidates] = useFieldsInvalidate(
+    calendarValue,
+    isInvalidateDate,
+    true,
+  );
+
   const triggerFieldCalendarChange = useEvent((index: number, date: DateType) => {
+    onSelectorInvalid(false, index);
     triggerCalendarChange(fillIndex(getCalendarValue(), index, date));
   });
 
   const flushFieldSubmit = useEvent((index: number, needTriggerChange: boolean) => {
-    flushSubmit(index, needTriggerChange);
+    if (needTriggerChange && getInputInvalidates().some(Boolean)) {
+      resetValue();
+    } else {
+      flushSubmit(index, needTriggerChange);
+    }
 
     if (needTriggerChange) {
       triggerOpen(false, { force: true });
@@ -345,15 +356,27 @@ function RangePicker<DateType extends object = any>(
 
   useFocusLock(rangeValueIndex, forceFocus, selectorRef, popupRef, triggerOpen);
 
-  // Finalize the current interaction only after the popup is actually closed.
-  // 仅在 popup 实际关闭后，统一收口当前交互。
+  const finishInteraction = useEvent(() => {
+    // Next only advances the field. Keep the existing opt-in for an empty endpoint.
+    const pendingTimeRange =
+      internalPicker === 'datetime' && needConfirm && calendarValue[activeIndex];
+    triggerRangeValueChange(
+      rangeValueIndex ?? activeIndex,
+      pendingTimeRange ? 'esc' : 'popupClose',
+    );
+    if (!props.preserveInvalidOnBlur) {
+      onSelectorInvalid(false, 0);
+      onSelectorInvalid(false, 1);
+    }
+  });
+
   useLayoutEffect(
     (firstMount) => {
       if (!firstMount && !mergedOpen) {
-        triggerRangeValueChange(rangeValueIndex ?? activeIndex, 'popupClose');
+        finishInteraction();
       }
     },
-    [mergedOpen],
+    [mergedOpen, finishInteraction],
   );
 
   // ======================= ShowTime =======================
@@ -404,13 +427,6 @@ function RangePicker<DateType extends object = any>(
     generateConfig,
     locale,
     disabledDate,
-  );
-
-  // ======================= Validate =======================
-  const [submitInvalidates, onSelectorInvalid] = useFieldsInvalidate(
-    calendarValue,
-    isInvalidateDate,
-    allowEmpty,
   );
 
   // ===================== Picker Value =====================
@@ -595,13 +611,18 @@ function RangePicker<DateType extends object = any>(
 
   // >>> Value
   const panelValue = calendarValue[activeIndex] || null;
+  const showNext =
+    internalPicker === 'datetime' &&
+    enabledFieldCount > 1 &&
+    !triggeredFields.some((index) => index !== activeIndex);
 
   // >>> invalid
-  const isPopupInvalidateDate = useEvent((date: DateType) => {
-    return isInvalidateDate(date, {
+  const isPopupInvalidateDate = (date: DateType) =>
+    getInputInvalidates().some(Boolean) ||
+    isInvalidateDate(date, {
       activeIndex,
+      from: getFromDate(calendarValue, triggeredFields, activeIndex),
     });
-  });
 
   const panelProps = React.useMemo(() => {
     const domProps = pickAttrs(filledProps, false);
@@ -658,6 +679,7 @@ function RangePicker<DateType extends object = any>(
       onHover={onPanelHover}
       // Submit
       needConfirm={needConfirm}
+      okText={showNext ? locale.next : undefined}
       onSubmit={(date) => triggerPartConfirm(date, 'confirm')}
       onOk={triggerOk}
       // Preset
@@ -689,6 +711,14 @@ function RangePicker<DateType extends object = any>(
 
   // ======================= Selector =======================
   const onSelectorFocus: SelectorProps['onFocus'] = (event, index) => {
+    if (
+      index !== activeIndex &&
+      !props.preserveInvalidOnBlur &&
+      getInputInvalidates()[activeIndex]
+    ) {
+      resetValue(activeIndex);
+      onSelectorInvalid(false, activeIndex);
+    }
     triggerRangeValueChange(index, 'field-switch');
 
     triggerOpen(true, {
@@ -703,7 +733,7 @@ function RangePicker<DateType extends object = any>(
   };
 
   const onSelectorKeyDown: SelectorProps['onKeyDown'] = (event, preventDefault) => {
-    if (event.key === 'Tab') {
+    if (event.key === 'Tab' && (!needConfirm || !mergedOpen)) {
       triggerPartConfirm(null, 'keyboard-submit-weak');
     } else if (event.key === 'Escape') {
       triggerRangeValueChange(activeIndex, 'esc');

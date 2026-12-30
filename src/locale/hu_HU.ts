@@ -8,6 +8,7 @@ const locale: Locale = {
   now: 'Most', // 'Now',
   backToToday: 'Vissza a mai napra', // 'Back to today',
   ok: 'OK',
+  next: 'Következő',
   clear: 'Törlés', // 'Clear',
   week: 'Hét',
   month: 'Hónap', // 'Month',

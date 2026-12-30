@@ -8,6 +8,7 @@ const locale: Locale = {
   now: 'anois',
   backToToday: 'Ar ais inniu',
   ok: 'ceart go leor',
+  next: 'Aghaidh',
   clear: 'soiléir',
   week: 'seachtain',
   month: 'mhí',

@@ -187,6 +187,9 @@ export default function useInputProps<DateType extends object = any>(
         // Tell outer that the value typed is invalid.
         // If text is empty, it means valid.
         onInvalid(!!text, index);
+        if (index !== undefined && !text) {
+          onChange(null, index);
+        }
       },
       onHelp: () => {
         onOpenChange(true, { index });

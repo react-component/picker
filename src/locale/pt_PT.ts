@@ -8,6 +8,7 @@ const locale: Locale = {
   now: 'Agora',
   backToToday: 'Hoje',
   ok: 'OK',
+  next: 'Próximo',
   clear: 'Limpar',
   week: 'Semana',
   month: 'Mês',

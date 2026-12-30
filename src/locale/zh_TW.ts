@@ -9,6 +9,7 @@ const locale: Locale = {
   now: '此刻',
   backToToday: '返回今天',
   ok: '確定',
+  next: '下一步',
   timeSelect: '選擇時間',
   dateSelect: '選擇日期',
   weekSelect: '選擇週',

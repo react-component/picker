@@ -8,6 +8,7 @@ const locale: Locale = {
   now: 'Tagad',
   backToToday: 'Atpakaļ pie šodienas',
   ok: 'OK',
+  next: 'Nākamais',
   clear: 'Skaidrs',
   week: 'Nedēļa',
   month: 'Mēnesis',

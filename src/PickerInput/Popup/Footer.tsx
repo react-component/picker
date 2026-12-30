@@ -21,6 +21,7 @@ export interface FooterProps<DateType extends object = any> {
   invalid?: boolean;
 
   // Submit
+  okText?: string;
   onSubmit: (date?: DateType) => void;
   needConfirm: boolean;
 
@@ -103,7 +104,7 @@ export default function Footer(props: FooterProps) {
       className={`${prefixCls}-ok`}
       onClick={onSubmit}
     >
-      {locale.ok}
+      {props.okText ?? locale.ok}
     </OkButton>
   );
 

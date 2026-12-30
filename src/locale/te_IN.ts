@@ -8,6 +8,7 @@ const locale: Locale={
     now:'ఇప్పుడు',
     backToToday:'తిరిగి నేటికి',
     ok:'సరే',
+    next:'తదుపరి',
     clear:'స్పష్టమైన',
     week:'వారం',
     month:'నెల',

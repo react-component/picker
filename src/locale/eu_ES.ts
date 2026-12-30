@@ -8,6 +8,7 @@ const locale: Locale = {
   now: 'Orain',
   backToToday: 'Gaur itzuli',
   ok: 'OK',
+  next: 'Hurrengoa',
   clear: 'Garbitu',
   week: 'Asteko',
   month: 'Hilabete',

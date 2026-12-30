@@ -8,6 +8,7 @@ const locale: Locale = {
   now: 'Sekarang',
   backToToday: 'Kembali ke hari ini',
   ok: 'OK',
+  next: 'Seterusnya',
   timeSelect: 'Pilih masa',
   dateSelect: 'Pilih tarikh',
   weekSelect: 'Pilih minggu',

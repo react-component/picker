@@ -8,6 +8,7 @@ const locale: Locale = {
   now: 'Acum',
   backToToday: 'Înapoi la azi',
   ok: 'OK',
+  next: 'Următorul',
   clear: 'Șterge',
   week: 'Săptămână',
   month: 'Lună',
