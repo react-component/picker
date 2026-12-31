@@ -240,6 +240,7 @@ function RangePicker<DateType extends object = any>(
 
   // ========================= Refs =========================
   const selectorRef = usePickerRef<Parameters<RangePickerRef['focus']>[0], RangeSelectorRef>(ref);
+  const finishInput = (index?: number) => selectorRef.current?.finishInput(index);
   const popupRef = React.useRef<HTMLDivElement>(null);
 
   // ======================= Semantic =======================
@@ -290,6 +291,7 @@ function RangePicker<DateType extends object = any>(
       });
     },
     () => {
+      finishInput();
       triggerOpen(false);
     },
   );
@@ -341,6 +343,7 @@ function RangePicker<DateType extends object = any>(
     triggerFieldCalendarChange,
     flushFieldSubmit,
     resetValue,
+    finishInput,
   );
 
   useFocusLock(rangeValueIndex, forceFocus, selectorRef, popupRef, triggerOpen);
@@ -489,6 +492,7 @@ function RangePicker<DateType extends object = any>(
   };
 
   const onSelectorClear = () => {
+    finishInput();
     resetRangeValueChange();
     triggerSubmitChange(null);
     triggerOpen(false, { force: true });
@@ -550,6 +554,7 @@ function RangePicker<DateType extends object = any>(
     const passed = triggerSubmitChange(nextValues);
 
     if (passed) {
+      finishInput();
       triggerOpen(false, { force: true });
     }
   };

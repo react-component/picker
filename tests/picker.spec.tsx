@@ -22,6 +22,7 @@ import {
   confirmOK,
   findCell,
   getDay,
+  inputValue,
   isOpen,
   isSame,
   openPicker,
@@ -966,6 +967,141 @@ describe('Picker.Basic', () => {
     });
     closePicker(container);
     expect(document.querySelector('input').value).toEqual('20000101');
+  });
+
+  it('allows typing a four-digit year when a shorter format also matches', () => {
+    const onChange = jest.fn();
+    const { container, rerender } = render(
+      <DayPicker format={['DD-MM-YYYY', 'DD-MM-YY']} onChange={onChange} />,
+    );
+    const input = container.querySelector('input');
+
+    openPicker(container);
+    const text = '01-12-2024';
+    for (let index = 1; index <= text.length; index += 1) {
+      fireEvent.change(input, { target: { value: text.slice(0, index) } });
+
+      if (index === '01-12-20'.length) {
+        expect(input).toHaveValue('01-12-20');
+      }
+    }
+
+    expect(input).toHaveValue('01-12-2024');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onChange).toHaveBeenCalledWith(expect.anything(), '01-12-2024');
+
+    triggerFocus(input);
+    fireEvent.change(input, { target: { value: '01-12-20' } });
+    rerender(
+      <DayPicker
+        format={['DD-MM-YYYY', 'DD-MM-YY']}
+        value={getDay('1999-09-09')}
+        onChange={onChange}
+      />,
+    );
+    expect(input).toHaveValue('09-09-1999');
+  });
+
+  describe('alternate format', () => {
+    const format = ['DD-MM-YYYY', 'DD-MM-YY'];
+
+    it.each(['Enter', 'Tab'])('normalizes a same-date edit batched with %s', (key) => {
+      const onChange = jest.fn();
+      const { container } = render(
+        // Dispatch the key before React flushes the controlled input's change event.
+        <div onChange={() => fireEvent.keyDown(input, { key })}>
+          <DayPicker open format={format} defaultValue={getDay('2024-12-01')} onChange={onChange} />
+        </div>,
+      );
+      const input = container.querySelector('input');
+      triggerFocus(input);
+      expect(input).toHaveValue('01-12-2024');
+
+      inputValue('01-12-24');
+
+      expect(input).toHaveValue('01-12-2024');
+      expect(input).toHaveFocus();
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it.each(['Enter', 'Tab'])('shows the primary format after %s inside the picker', (key) => {
+      const onChange = jest.fn();
+      const { container } = render(
+        <DayPicker open allowClear format={format} onChange={onChange} />,
+      );
+      const input = container.querySelector('input');
+      triggerFocus(input);
+      inputValue('01-12-20');
+      inputValue('01-12-24');
+      expect(input).toHaveValue('01-12-24');
+
+      fireEvent.keyDown(input, { key });
+      if (key === 'Tab') {
+        triggerFocus(container.querySelector<HTMLButtonElement>('.rc-picker-clear'));
+      } else {
+        expect(input).toHaveFocus();
+      }
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith(expect.anything(), '01-12-2024');
+      expect(input).toHaveValue('01-12-2024');
+    });
+
+    it('clears the edit on a same-date preview and on external value changes', () => {
+      const date = getDay('2024-12-01');
+      const { container, rerender } = render(<DayPicker open format={format} value={date} />);
+      const input = container.querySelector('input');
+      triggerFocus(input);
+      inputValue('01-12-24');
+      expect(input).toHaveValue('01-12-24');
+      const cell = findCell(1);
+      fireEvent.mouseEnter(cell);
+      expect(input).toHaveValue('01-12-2024');
+      fireEvent.mouseLeave(cell);
+      expect(input).toHaveValue('01-12-2024');
+
+      inputValue('01-12-24');
+      rerender(<DayPicker open format={format} value={getDay('1999-09-09')} />);
+      expect(input).toHaveValue('09-09-1999');
+      rerender(<DayPicker open format={format} value={date} />);
+      expect(input).toHaveValue('01-12-2024');
+    });
+
+    it('restores the controlled value on Escape and after a rejected submit', () => {
+      const onChange = jest.fn();
+      const { container } = render(
+        <DayPicker needConfirm format={format} value={getDay('2024-12-01')} onChange={onChange} />,
+      );
+      const input = container.querySelector('input');
+      openPicker(container);
+      inputValue('01-12-24');
+      fireEvent.keyDown(input, { key: 'Escape' });
+      expect(input).toHaveValue('01-12-2024');
+      expect(onChange).not.toHaveBeenCalled();
+
+      inputValue('02-12-24');
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(input).toHaveValue('01-12-2024');
+    });
+
+    it('keeps unfinished input after a shorter match with preserveInvalidOnBlur', () => {
+      const { container } = render(<DayPicker format={format} preserveInvalidOnBlur />);
+      const input = container.querySelector('input');
+      openPicker(container);
+      inputValue('01-12-20');
+      inputValue('01-12-202');
+      fireEvent.keyDown(input, { key: 'Tab' });
+      closePicker(container);
+      expect(input).toHaveValue('01-12-202');
+    });
+
+    it('can clear the read-only multiple input', () => {
+      const { container } = render(
+        <DayPicker multiple allowClear format={format} defaultValue={[getDay('2024-12-01')]} />,
+      );
+      clearValue();
+      expect(container.querySelector('input')).toHaveValue('');
+    });
   });
 
   it('custom format', () => {

@@ -29,7 +29,7 @@ import useRangeValue, { useInnerValue } from './hooks/useRangeValue';
 import useRangeValueChange, { type RangeValueChangeSource } from './hooks/useRangeValueChange';
 import useShowNow from './hooks/useShowNow';
 import Popup from './Popup';
-import SingleSelector from './Selector/SingleSelector';
+import SingleSelector, { type SingleSelectorRef } from './Selector/SingleSelector';
 import useSemantic from '../hooks/useSemantic';
 
 // TODO: isInvalidateDate with showTime.disabledTime should not provide `range` prop
@@ -204,7 +204,8 @@ function Picker<DateType extends object = any>(
     ReplacedPickerProps<DateType>;
 
   // ========================= Refs =========================
-  const selectorRef = usePickerRef(ref);
+  const selectorRef = usePickerRef<FocusOptions, SingleSelectorRef>(ref);
+  const finishInput = () => selectorRef.current?.finishInput();
   const popupRef = React.useRef<HTMLDivElement>(null);
 
   // ========================= Util =========================
@@ -270,6 +271,7 @@ function Picker<DateType extends object = any>(
       onBlur?.(event, {});
     },
     () => {
+      finishInput();
       triggerOpen(false);
     },
   );
@@ -344,6 +346,7 @@ function Picker<DateType extends object = any>(
     triggerFieldCalendarChange,
     flushFieldSubmit,
     resetFieldValue,
+    finishInput,
   );
 
   // Finalize the current interaction only after the popup is actually closed.
@@ -435,6 +438,7 @@ function Picker<DateType extends object = any>(
   };
 
   const onSelectorClear = () => {
+    finishInput();
     resetSingleValueChange();
     triggerSubmitChange(null);
     triggerOpen(false, { force: true });
@@ -493,6 +497,7 @@ function Picker<DateType extends object = any>(
     const passed = triggerSubmitChange(nextCalendarValues);
 
     if (passed && !multiple) {
+      finishInput();
       triggerOpen(false, { force: true });
     }
   };

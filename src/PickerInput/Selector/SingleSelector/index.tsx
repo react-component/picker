@@ -12,6 +12,10 @@ import useInputProps from '../hooks/useInputProps';
 import useRootProps from '../hooks/useRootProps';
 import MultipleDates from './MultipleDates';
 
+export interface SingleSelectorRef extends PickerRef {
+  finishInput: VoidFunction;
+}
+
 export interface SingleSelectorProps<DateType extends object = any>
   extends SelectorProps<DateType>, Pick<PickerProps, 'multiple' | 'maxTagCount' | 'tagRender'> {
   id?: string;
@@ -37,7 +41,7 @@ export interface SingleSelectorProps<DateType extends object = any>
 
 function SingleSelector<DateType extends object = any>(
   props: SingleSelectorProps<DateType>,
-  ref: React.Ref<PickerRef>,
+  ref: React.Ref<SingleSelectorRef>,
 ) {
   const {
     id,
@@ -120,6 +124,11 @@ function SingleSelector<DateType extends object = any>(
 
   React.useImperativeHandle(ref, () => ({
     nativeElement: rootRef.current,
+    finishInput: () => {
+      if (!multiple) {
+        inputRef.current?.finishInput();
+      }
+    },
     focus: (options) => {
       inputRef.current?.focus(options);
     },

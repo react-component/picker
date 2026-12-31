@@ -20,6 +20,7 @@ export type SelectorIdType =
 export interface RangeSelectorRef extends RangePickerRef {
   startInput: HTMLInputElement;
   endInput: HTMLInputElement;
+  finishInput: (index?: number) => void;
 }
 
 export interface RangeSelectorProps<DateType = any> extends SelectorProps<DateType> {
@@ -151,6 +152,14 @@ function RangeSelector<DateType extends object = any>(
     nativeElement: rootRef.current,
     startInput: inputStartRef.current.inputElement,
     endInput: inputEndRef.current.inputElement,
+    finishInput: (index) => {
+      if (index === undefined) {
+        inputStartRef.current?.finishInput();
+        inputEndRef.current?.finishInput();
+      } else {
+        getInput(index)?.finishInput();
+      }
+    },
     focus: (options) => {
       if (typeof options === 'object') {
         const { index = 0, ...rest } = options || {};

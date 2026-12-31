@@ -109,6 +109,60 @@ describe('Picker.Range', () => {
   }
 
   describe('value', () => {
+    it('restores the primary format after a delayed blur while Activity is hidden', async () => {
+      const date = getDay('2024-12-01');
+      const onBlur = jest.fn();
+      const onChange = jest.fn();
+      const renderPicker = (mode: 'visible' | 'hidden') => (
+        <React.Activity mode={mode}>
+          <DayRangePicker
+            open
+            format={['DD-MM-YYYY', 'DD-MM-YY']}
+            defaultValue={[date, date]}
+            onBlur={onBlur}
+            onChange={onChange}
+          />
+        </React.Activity>
+      );
+      const { container, rerender } = render(renderPicker('visible'));
+      const start = container.querySelector('input');
+      triggerFocus(start);
+      expect(start).toHaveValue('01-12-2024');
+      inputValue('01-12-24');
+      expect(start).toHaveValue('01-12-24');
+
+      rerender(renderPicker('hidden'));
+      fireEvent.blur(start, { relatedTarget: null });
+      await waitFakeTimer();
+      expect(onBlur).toHaveBeenCalledTimes(1);
+
+      rerender(renderPicker('visible'));
+      expect(container.querySelector('input')).toBe(start);
+      matchValues(container, '01-12-2024', '01-12-2024');
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('normalizes the alternate format on Tab from the end field without submitting', () => {
+      const onChange = jest.fn();
+      const { container } = render(
+        <DayRangePicker
+          open
+          allowClear
+          format={['DD-MM-YYYY', 'DD-MM-YY']}
+          defaultValue={[getDay('2024-11-01'), getDay('2024-11-30')]}
+          onChange={onChange}
+        />,
+      );
+      const end = container.querySelectorAll('input')[1];
+      triggerFocus(end);
+      inputValue('01-12-24', 1);
+      expect(end).toHaveValue('01-12-24');
+      fireEvent.keyDown(end, { key: 'Tab' });
+      triggerFocus(container.querySelector<HTMLButtonElement>('.rc-picker-clear'));
+      expect(onChange).not.toHaveBeenCalled();
+      matchValues(container, '01-11-2024', '01-12-2024');
+    });
+
     it('defaultValue', () => {
       const { container } = render(
         <DayRangePicker defaultValue={[getDay('1989-11-28'), getDay('1990-09-03')]} />,
