@@ -176,8 +176,8 @@ export default function useRangeValue<ValueType extends DateType[], DateType ext
 ): [
   /** Trigger `onChange` by check `disabledDate` */
   flushSubmit: (index: number, needTriggerChange: boolean) => void,
-  /** Trigger `onChange` directly without check `disabledDate` */
-  triggerSubmitChange: (value: ValueType) => boolean,
+  /** Submit a value, or pass null to clear the selection or a specific input. */
+  triggerSubmitChange: (value: ValueType | null, clearIndex?: number) => boolean,
   /** Reset calendar and submit values back to the committed value */
   resetValue: (index?: number) => void,
 ] {
@@ -215,17 +215,19 @@ export default function useRangeValue<ValueType extends DateType[], DateType ext
   }, [mergedValue]);
 
   // ============================ Submit ============================
-  const triggerSubmit = useEvent((nextValue?: ValueType) => {
+  const triggerSubmit = useEvent((nextValue?: ValueType | null, clearIndex?: number) => {
     const isNullValue = nextValue === null;
+    const isInputClear = isNullValue && clearIndex !== undefined;
 
-    let clone = [...(nextValue || submitValue())] as ValueType;
+    // A manual clear may retain a committed date, never a pending selection.
+    let clone = [...(isInputClear ? mergedValue : nextValue || submitValue())] as ValueType;
 
-    // Fill null value
     if (isNullValue) {
+      const clearOnlyInput = isInputClear && allowEmpty?.[clearIndex];
       const maxLen = Math.max(disabled.length, clone.length);
 
       for (let i = 0; i < maxLen; i += 1) {
-        if (!disabled[i]) {
+        if (!disabled[i] && (!clearOnlyInput || i === clearIndex)) {
           clone[i] = null;
         }
       }
@@ -269,7 +271,7 @@ export default function useRangeValue<ValueType extends DateType[], DateType ext
       (disabled[1] || !end || !isInvalidateDate(end, { from: start, activeIndex: 1 }));
     // >>> Result
     const allPassed =
-      // Null value is from clear button
+      // Clearing does not introduce any new dates.
       isNullValue ||
       // Normal check
       (validateEmptyDateRange && validateOrder && validateDates);

@@ -298,7 +298,7 @@ function RangePicker<DateType extends object = any>(
   const [
     /** Trigger `onChange` by check `disabledDate` */
     flushSubmit,
-    /** Trigger `onChange` directly without check `disabledDate` */
+    /** Submit a preset or clear the selection */
     triggerSubmitChange,
     /** Reset uncommitted values */
     resetValue,
@@ -488,11 +488,16 @@ function RangePicker<DateType extends object = any>(
     onClick?.(event);
   };
 
-  const onSelectorClear = () => {
+  const onSelectorClear = (index?: number) => {
+    if (index !== undefined && disabled[index]) {
+      return;
+    }
+
     resetRangeValueChange();
-    triggerSubmitChange(null);
-    triggerOpen(false, { force: true });
-    onClear?.();
+    if (triggerSubmitChange(null, index)) {
+      triggerOpen(false, { force: true });
+      onClear?.();
+    }
   };
 
   // ======================== Hover =========================
@@ -679,7 +684,12 @@ function RangePicker<DateType extends object = any>(
   // ========================================================
 
   // ======================== Change ========================
-  const onSelectorChange = (date: DateType, index: number) => {
+  const onSelectorChange = (date: DateType | null, index: number) => {
+    if (!date) {
+      onSelectorClear(index);
+      return;
+    }
+
     triggerRangeValueChange(index, 'input', date);
   };
 

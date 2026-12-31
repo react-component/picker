@@ -33,7 +33,7 @@ export interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElem
   showActiveCls?: boolean;
   suffix?: React.ReactNode;
   value?: string;
-  onChange: (value: string) => void;
+  onChange: (value: string, isComposing?: boolean) => void;
   onSubmit: VoidFunction;
   /** Meaning current is from the hover cell getting the placeholder text */
   helped?: boolean;
@@ -46,6 +46,7 @@ export interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElem
   invalid?: boolean;
 
   clearIcon?: React.ReactNode;
+  clearable?: boolean;
 }
 
 const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
@@ -65,6 +66,7 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
     preserveInvalidOnBlur = false,
     invalid,
     clearIcon,
+    clearable,
     // Pass to input
     ...restProps
   } = props;
@@ -83,7 +85,9 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
   const [internalInputValue, setInputValue] = React.useState<string>(value);
   const [focusCellText, setFocusCellText] = React.useState<string>('');
   const [focusCellIndex, setFocusCellIndex] = React.useState<number>(null);
-  const [forceSelectionSyncMark, forceSelectionSync] = React.useState<object>(null);
+  const [forceSelectionSyncMark, forceSelectionSync] = React.useState<{
+    selectAll?: boolean;
+  }>(null);
 
   const inputValue = internalInputValue || '';
 
@@ -140,12 +144,50 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
     onModify(text);
   });
 
+  const resetMaskSelection = () => {
+    setFocusCellIndex(0);
+    setFocusCellText('');
+    forceSelectionSync(null);
+  };
+
+  const clearInput = () => {
+    if (format) {
+      resetMaskSelection();
+    }
+    setInputValue('');
+    onChange('');
+  };
+
+  // Custom inputs may forward only { target } to onChange.
+  const composingTarget = React.useRef<EventTarget | null>(null);
+  const clearComposition = ({ target }: React.SyntheticEvent) => {
+    if (composingTarget.current === target) {
+      composingTarget.current = null;
+    }
+  };
+
   // Directly trigger `onChange` if `format` is empty
   const onInternalChange: React.ChangeEventHandler<HTMLInputElement> = (event) => {
+    const text = event.target.value;
+
+    // Cancelling IME composition can produce an empty input before compositionend.
+    if (clearable && !text) {
+      const nativeComposing = (event.nativeEvent as InputEvent | undefined)?.isComposing;
+      const isComposing =
+        typeof nativeComposing === 'boolean'
+          ? nativeComposing
+          : composingTarget.current !== null && composingTarget.current === event.target;
+      if (!isComposing) {
+        clearInput();
+      } else if (!format) {
+        setInputValue('');
+        onChange('', true);
+      }
+      return;
+    }
+
     // Hack `onChange` with format to do nothing
     if (!format) {
-      const text = event.target.value;
-
       onModify(text);
       setInputValue(text);
       onChange(text);
@@ -191,8 +233,7 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
   // ====================== Focus Blur ======================
   const onFormatFocus: React.FocusEventHandler<HTMLInputElement> = (event) => {
     setFocused(true);
-    setFocusCellIndex(0);
-    setFocusCellText('');
+    resetMaskSelection();
 
     onFocus(event);
   };
@@ -233,7 +274,21 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
 
     onSharedKeyDown(event);
 
-    const { key } = event;
+    const { key, currentTarget: input } = event;
+    if (event.defaultPrevented || event.nativeEvent.isComposing || event.keyCode === 229) {
+      return;
+    }
+
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      !event.shiftKey &&
+      (key === 'a' || key === 'A')
+    ) {
+      event.preventDefault();
+      forceSelectionSync({ selectAll: true });
+      return;
+    }
 
     // Save the cache with cell text
     let nextCellText: string = null;
@@ -274,6 +329,24 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
       // =============== Remove ===============
       case 'Backspace':
       case 'Delete':
+        if (input.disabled || input.readOnly) {
+          return;
+        }
+
+        if (
+          input.value &&
+          input.selectionStart === 0 &&
+          input.selectionEnd === input.value.length
+        ) {
+          // Don't let native deletion also trigger an empty change.
+          event.preventDefault();
+          // A single cell (e.g. YYYY) is already fully selected on focus.
+          if (clearable && (maskFormat.size() > 1 || forceSelectionSyncMark?.selectAll)) {
+            clearInput();
+            return;
+          }
+        }
+
         nextCellText = '';
         nextFillText = cellFormat;
         break;
@@ -355,12 +428,16 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
     }
 
     // Match the selection range
-    inputRef.current.setSelectionRange(selectionStart, selectionEnd);
+    const selectAll = forceSelectionSyncMark?.selectAll;
+    const syncSelection = () =>
+      inputRef.current.setSelectionRange(
+        selectAll ? 0 : selectionStart,
+        selectAll ? inputValue.length : selectionEnd,
+      );
+    syncSelection();
 
     // Chrome has the bug anchor position looks not correct but actually correct
-    rafRef.current = raf(() => {
-      inputRef.current.setSelectionRange(selectionStart, selectionEnd);
-    });
+    rafRef.current = raf(syncSelection);
 
     return () => {
       raf.cancel(rafRef.current);
@@ -393,6 +470,19 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
   return (
     <div
       ref={holderRef}
+      onCompositionStartCapture={({ target }) => {
+        composingTarget.current = target;
+      }}
+      onCompositionEnd={clearComposition}
+      onInputCapture={(event) => {
+        const { isComposing } = event.nativeEvent as InputEvent;
+        if (isComposing === true) {
+          composingTarget.current = event.target;
+        } else if (isComposing === false) {
+          clearComposition(event);
+        }
+      }}
+      onFocusCapture={clearComposition}
       className={clsx(
         inputPrefixCls,
         {

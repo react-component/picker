@@ -323,6 +323,356 @@ describe('Picker.Basic', () => {
       });
     });
 
+    it('clears a selected value when the input text is removed', () => {
+      const onChange = jest.fn();
+      const onClear = jest.fn();
+      const { container } = render(
+        <DayPicker
+          defaultValue={getDay('2000-11-11')}
+          format={{ format: 'YYYY-MM-DD', type: 'mask' }}
+          onChange={onChange}
+          onClear={onClear}
+        />,
+      );
+
+      openPicker(container);
+      fireEvent.change(container.querySelector('input'), { target: { value: '' } });
+
+      expect(onChange).toHaveBeenCalledWith(null, null);
+      expect(onClear).toHaveBeenCalledTimes(1);
+      expect(container.querySelector('input')).toHaveValue('');
+      expect(isOpen()).toBeFalsy();
+    });
+
+    function setupTargetOnlyInput() {
+      const CustomInput = React.forwardRef<
+        HTMLInputElement,
+        { onChange: (event: { target: HTMLInputElement }) => void }
+      >(({ onChange, ...props }, ref) => (
+        <input {...props} ref={ref} onChange={({ target }) => onChange({ target })} />
+      ));
+      const onClear = jest.fn();
+      const onChange = jest.fn();
+      const { container } = render(
+        <DayPicker
+          defaultValue={getDay('2000-11-11')}
+          components={{ input: CustomInput }}
+          onClear={onClear}
+          onChange={onChange}
+        />,
+      );
+      const input = container.querySelector('input');
+      openPicker(container);
+      input.select();
+      return { container, input, onClear, onChange };
+    }
+
+    it('clears once when a custom input forwards only the target', () => {
+      const { input, onClear, onChange } = setupTargetOnlyInput();
+      fireEvent.input(input, { target: { value: '' } });
+
+      expect(input).toHaveValue('');
+      expect(onClear).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith(null, null);
+    });
+
+    it.each(['compositionend', 'refocus'])(
+      'ignores target-only IME cancellation and allows deletion after %s',
+      (reset) => {
+        const { container, input, onClear, onChange } = setupTargetOnlyInput();
+        fireEvent.compositionStart(input);
+        fireEvent.change(input, { target: { value: 'ㄅ' } });
+        if (reset === 'refocus') {
+          triggerBlur(input);
+        }
+        fireEvent.change(input, { target: { value: '' } });
+        expect(onClear).not.toHaveBeenCalled();
+        expect(onChange).not.toHaveBeenCalled();
+
+        if (reset === 'compositionend') {
+          fireEvent.compositionEnd(input);
+          fireEvent.change(input, { target: { value: '2000-11-11' } });
+        } else {
+          closePicker(container);
+          expect(input).toHaveValue('2000-11-11');
+          openPicker(container);
+        }
+        fireEvent.change(input, { target: { value: '' } });
+        expect(onClear).toHaveBeenCalledTimes(1);
+        expect(onChange).toHaveBeenCalledWith(null, null);
+      },
+    );
+
+    it('tracks target-only IME cancellation without composition events', () => {
+      const { input, onClear, onChange } = setupTargetOnlyInput();
+      fireEvent.input(input, { target: { value: 'ㄅ' }, isComposing: true });
+      fireEvent.input(input, { target: { value: '' }, isComposing: true });
+      expect(onClear).not.toHaveBeenCalled();
+      expect(onChange).not.toHaveBeenCalled();
+
+      fireEvent.change(input, { target: { value: '2000-11-11' } });
+      fireEvent.input(input, { target: { value: '' }, isComposing: false });
+      expect(onClear).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith(null, null);
+    });
+
+    it.each(['2000-11-11', ''])('keeps "%s" on IME cancellation', (value) => {
+      const onClear = jest.fn();
+      const onCalendarChange = jest.fn();
+      const onChange = jest.fn();
+      const { container } = render(
+        <DayPicker
+          defaultValue={value ? getDay(value) : null}
+          onClear={onClear}
+          onCalendarChange={onCalendarChange}
+          onChange={onChange}
+        />,
+      );
+      const input = container.querySelector('input');
+      openPicker(container);
+      input.select();
+      fireEvent.input(input, { target: { value: 'ㄅ' }, isComposing: true });
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      fireEvent.input(input, { target: { value: '' }, isComposing: true });
+
+      expect(onClear).not.toHaveBeenCalled();
+      expect(input).toHaveValue('');
+      expect(input).not.toHaveAttribute('aria-invalid', 'true');
+      closePicker(container);
+      expect(input).toHaveValue(value);
+      expect(onCalendarChange).not.toHaveBeenCalled();
+      expect(onChange).not.toHaveBeenCalled();
+
+      openPicker(container);
+      fireEvent.input(input, { target: { value: '2000-11-12' } });
+      keyDown(KeyCode.ENTER);
+      expect(onChange).toHaveBeenCalledWith(expect.anything(), '2000-11-12');
+    });
+
+    [true, false, { clearIcon: 0 }].forEach((allowClear) => {
+      it(`clears invalid mask text without a selected value: ${JSON.stringify(allowClear)}`, async () => {
+        const onClear = jest.fn();
+        const onChange = jest.fn();
+        const { container } = render(
+          <DayPicker
+            format={{ format: 'YYYY-MM-DD', type: 'mask' }}
+            allowClear={allowClear}
+            onClear={onClear}
+            onChange={onChange}
+          />,
+        );
+        const input = container.querySelector('input');
+        triggerFocus(input);
+        for (const key of '20240231') {
+          fireEvent.keyDown(input, { key });
+        }
+        expect(input).toHaveValue('2024-02-31');
+        expect(onChange).not.toHaveBeenCalled();
+        expect(onClear).not.toHaveBeenCalled();
+
+        input.setSelectionRange(0, input.value.length);
+        fireEvent.change(input, { target: { value: '' } });
+
+        expect(onClear).toHaveBeenCalledTimes(allowClear === false ? 0 : 1);
+        expect(onChange).not.toHaveBeenCalled();
+        if (allowClear !== false) {
+          expect(input).toHaveValue('YYYY-MM-DD');
+          expect(isOpen()).toBeFalsy();
+          triggerBlur(input);
+          await waitFakeTimer();
+          expect(input).toHaveValue('');
+        }
+      });
+    });
+
+    describe('mask keyboard clearing', () => {
+      function setup(props: React.ComponentProps<typeof DayPicker> = {}) {
+        const onClear = jest.fn();
+        const onChange = jest.fn();
+        const { container } = render(
+          <DayPicker
+            defaultValue={getDay('2000-11-11')}
+            format={{ format: 'YYYY-MM-DD', type: 'mask' }}
+            onChange={onChange}
+            onClear={onClear}
+            {...props}
+          />,
+        );
+        const input = container.querySelector('input');
+        triggerFocus(input);
+        return { input, onChange, onClear };
+      }
+
+      it('keeps Ctrl+A across frames and clears invalid text with Backspace', async () => {
+        const { input, onChange, onClear } = setup({ defaultValue: null });
+        for (const key of '20240231') {
+          fireEvent.keyDown(input, { key });
+        }
+        expect(input).toHaveValue('2024-02-31');
+
+        fireEvent.keyDown(input, { key: 'a', ctrlKey: true });
+        await waitFakeTimer(16, 2);
+        expect([input.selectionStart, input.selectionEnd]).toEqual([0, 10]);
+        expect(fireEvent.keyDown(input, { key: 'Backspace' })).toBe(false);
+        expect(input).toHaveValue('YYYY-MM-DD');
+        expect(isOpen()).toBeFalsy();
+
+        triggerBlur(input);
+        await waitFakeTimer();
+        expect(input).toHaveValue('');
+        expect(onClear).toHaveBeenCalledTimes(1);
+        expect(onChange).not.toHaveBeenCalled();
+      });
+
+      it('clears a selected date once with Meta+A and Delete', async () => {
+        const onKeyDown = jest.fn();
+        const { input, onChange, onClear } = setup({ onKeyDown });
+        fireEvent.keyDown(input, { key: 'a', metaKey: true });
+        await waitFakeTimer(16, 2);
+        expect([input.selectionStart, input.selectionEnd]).toEqual([0, 10]);
+        expect(fireEvent.keyDown(input, { key: 'Delete' })).toBe(false);
+        expect(onKeyDown).toHaveBeenCalledTimes(2);
+
+        triggerBlur(input);
+        await waitFakeTimer();
+        expect(input).toHaveValue('');
+        expect(onClear).toHaveBeenCalledTimes(1);
+        expect(onChange).toHaveBeenCalledTimes(1);
+        expect(onChange).toHaveBeenCalledWith(null, null);
+      });
+
+      it('returns to cell deletion after arrow navigation', () => {
+        const { input, onClear } = setup();
+        fireEvent.keyDown(input, { key: 'a', ctrlKey: true });
+        fireEvent.keyDown(input, { key: 'ArrowRight' });
+        expect([input.selectionStart, input.selectionEnd]).toEqual([5, 7]);
+        fireEvent.keyDown(input, { key: 'Backspace' });
+        expect(input).toHaveValue('2000-MM-11');
+        expect(onClear).not.toHaveBeenCalled();
+      });
+
+      it('checks the current selection even after Ctrl+A', () => {
+        const { input, onClear } = setup();
+        fireEvent.keyDown(input, { key: 'a', ctrlKey: true });
+        input.setSelectionRange(0, 9);
+        fireEvent.keyDown(input, { key: 'Delete' });
+        expect(input).toHaveValue('YYYY-11-11');
+        expect(onClear).not.toHaveBeenCalled();
+      });
+
+      it('distinguishes automatic year selection from explicit select all', () => {
+        const { input, onClear } = setup({
+          picker: 'year',
+          format: { format: 'YYYY', type: 'mask' },
+        });
+        expect([input.selectionStart, input.selectionEnd]).toEqual([0, 4]);
+        expect(fireEvent.keyDown(input, { key: 'Delete' })).toBe(false);
+        expect(input).toHaveValue('YYYY');
+        expect(onClear).not.toHaveBeenCalled();
+
+        fireEvent.keyDown(input, { key: 'a', ctrlKey: true });
+        fireEvent.keyDown(input, { key: 'Delete' });
+        expect(onClear).toHaveBeenCalledTimes(1);
+      });
+
+      it.each([{ allowClear: false }, { allowClear: { disabled: true, clearIcon: 'x' } }])(
+        'respects %j for a full selection',
+        (props) => {
+          const { input, onChange, onClear } = setup(props);
+          input.select();
+          fireEvent.keyDown(input, { key: 'Delete' });
+          expect(onClear).not.toHaveBeenCalled();
+          expect(onChange).not.toHaveBeenCalled();
+        },
+      );
+
+      it.each([{ disabled: true }, { inputReadOnly: true }])('keeps %j intact', (props) => {
+        const { input, onClear } = setup(props);
+        input.select();
+        fireEvent.keyDown(input, { key: 'Backspace' });
+        expect(input).toHaveValue('2000-11-11');
+        expect(onClear).not.toHaveBeenCalled();
+      });
+
+      it('keeps the masked date on IME cancellation', async () => {
+        const onCalendarChange = jest.fn();
+        const { input, onClear, onChange } = setup({ onCalendarChange });
+        input.select();
+        fireEvent.input(input, { target: { value: 'ㄅ' }, isComposing: true });
+        fireEvent.input(input, { target: { value: '' }, isComposing: true });
+
+        expect(onClear).not.toHaveBeenCalled();
+        expect(input).toHaveValue('2000-11-11');
+        expect(input).not.toHaveAttribute('aria-invalid', 'true');
+        triggerBlur(input);
+        await waitFakeTimer();
+        expect(input).toHaveValue('2000-11-11');
+        expect(onCalendarChange).not.toHaveBeenCalled();
+        expect(onChange).not.toHaveBeenCalled();
+
+        triggerFocus(input);
+        fireEvent.keyDown(input, { key: 'ArrowUp' });
+        keyDown(KeyCode.ENTER);
+        expect(onChange).toHaveBeenCalledWith(expect.anything(), '2001-11-11');
+      });
+
+      it('ignores composing and cancelled deletion', () => {
+        const { input, onClear } = setup({
+          onKeyDown: (event) => {
+            if (event.key === 'Delete') {
+              event.preventDefault();
+            }
+          },
+        });
+        input.select();
+        fireEvent.keyDown(input, { key: 'Backspace', isComposing: true });
+        fireEvent.keyDown(input, { key: 'Backspace', keyCode: 229 });
+        fireEvent.keyDown(input, { key: 'Delete' });
+        expect(input).toHaveValue('2000-11-11');
+        expect(onClear).not.toHaveBeenCalled();
+      });
+    });
+
+    it('does not manually clear when allowClear is false', async () => {
+      const onChange = jest.fn();
+      const { container } = render(
+        <DayPicker defaultValue={getDay('2000-11-11')} onChange={onChange} allowClear={false} />,
+      );
+      const input = container.querySelector('input');
+
+      openPicker(container);
+      fireEvent.change(input, { target: { value: '' } });
+      fireEvent.blur(input);
+      await waitFakeTimer();
+
+      expect(onChange).not.toHaveBeenCalled();
+      expect(input).toHaveValue('2000-11-11');
+    });
+
+    it('does not manually clear when allowClear.disabled is true', async () => {
+      const onChange = jest.fn();
+      const onClear = jest.fn();
+      const { container } = render(
+        <DayPicker
+          defaultValue={getDay('2000-11-11')}
+          allowClear={{ disabled: true, clearIcon: 'custom' }}
+          onChange={onChange}
+          onClear={onClear}
+        />,
+      );
+      const input = container.querySelector('input');
+
+      openPicker(container);
+      fireEvent.change(input, { target: { value: '' } });
+      fireEvent.blur(input);
+      await waitFakeTimer();
+
+      expect(onClear).not.toHaveBeenCalled();
+      expect(onChange).not.toHaveBeenCalled();
+      expect(input).toHaveValue('2000-11-11');
+    });
+
     // https://github.com/ant-design/ant-design/issues/49400
     it('should not throw errow when input end year first', () => {
       const { container } = render(<DayRangePicker picker="year" />);

@@ -1,4 +1,4 @@
-import { pickAttrs, warning } from '@rc-component/util';
+import { isReactRenderable, pickAttrs, warning } from '@rc-component/util';
 import * as React from 'react';
 import type { SelectorProps } from '../../../interface';
 import { formatValue } from '../../../utils/dateUtil';
@@ -27,6 +27,7 @@ export default function useInputProps<DateType extends object = any>(
     | 'autoComplete'
     | 'open'
     | 'picker'
+    | 'clearConfig'
   > & {
     id?: string | string[];
     value?: DateType[];
@@ -73,7 +74,10 @@ export default function useInputProps<DateType extends object = any>(
     allHelp,
 
     picker,
+    clearConfig,
   } = props;
+
+  const canClear = !clearConfig.disabled && isReactRenderable(clearConfig.clearIcon);
 
   // ======================== Parser ========================
   const parseDate = (str: string, formatStr: string) => {
@@ -161,6 +165,8 @@ export default function useInputProps<DateType extends object = any>(
 
       disabled: getProp(disabled),
 
+      clearable: canClear,
+
       onFocus: (event) => {
         onFocus(event, index);
       },
@@ -173,7 +179,12 @@ export default function useInputProps<DateType extends object = any>(
       onSubmit,
 
       // Get validate text value
-      onChange: (text: string) => {
+      onChange: (text: string, isComposing?: boolean) => {
+        if (!text && isComposing) {
+          onInvalid(false, index);
+          return;
+        }
+
         onInputChange();
 
         const parsed = validateFormat(text);
@@ -181,6 +192,12 @@ export default function useInputProps<DateType extends object = any>(
         if (parsed) {
           onInvalid(false, index);
           onChange(parsed, index);
+          return;
+        }
+
+        if (!text && canClear) {
+          onInvalid(false, index);
+          onChange(null, index);
           return;
         }
 
