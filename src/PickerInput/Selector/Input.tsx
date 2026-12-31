@@ -158,13 +158,25 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
     onChange('');
   };
 
+  // Custom inputs may forward only { target } to onChange.
+  const composingTarget = React.useRef<EventTarget | null>(null);
+  const clearComposition = ({ target }: React.SyntheticEvent) => {
+    if (composingTarget.current === target) {
+      composingTarget.current = null;
+    }
+  };
+
   // Directly trigger `onChange` if `format` is empty
   const onInternalChange: React.ChangeEventHandler<HTMLInputElement> = (event) => {
     const text = event.target.value;
 
     // Cancelling IME composition can produce an empty input before compositionend.
     if (clearable && !text) {
-      const isComposing = (event.nativeEvent as InputEvent | undefined)?.isComposing === true;
+      const nativeComposing = (event.nativeEvent as InputEvent | undefined)?.isComposing;
+      const isComposing =
+        typeof nativeComposing === 'boolean'
+          ? nativeComposing
+          : composingTarget.current !== null && composingTarget.current === event.target;
       if (!isComposing) {
         clearInput();
       } else if (!format) {
@@ -458,6 +470,19 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
   return (
     <div
       ref={holderRef}
+      onCompositionStartCapture={({ target }) => {
+        composingTarget.current = target;
+      }}
+      onCompositionEnd={clearComposition}
+      onInputCapture={(event) => {
+        const { isComposing } = event.nativeEvent as InputEvent;
+        if (isComposing === true) {
+          composingTarget.current = event.target;
+        } else if (isComposing === false) {
+          clearComposition(event);
+        }
+      }}
+      onFocusCapture={clearComposition}
       className={clsx(
         inputPrefixCls,
         {

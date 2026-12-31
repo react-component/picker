@@ -344,7 +344,7 @@ describe('Picker.Basic', () => {
       expect(isOpen()).toBeFalsy();
     });
 
-    it('clears once when a custom input forwards only the target', () => {
+    function setupTargetOnlyInput() {
       const CustomInput = React.forwardRef<
         HTMLInputElement,
         { onChange: (event: { target: HTMLInputElement }) => void }
@@ -364,11 +364,56 @@ describe('Picker.Basic', () => {
       const input = container.querySelector('input');
       openPicker(container);
       input.select();
+      return { container, input, onClear, onChange };
+    }
+
+    it('clears once when a custom input forwards only the target', () => {
+      const { input, onClear, onChange } = setupTargetOnlyInput();
       fireEvent.input(input, { target: { value: '' } });
 
       expect(input).toHaveValue('');
       expect(onClear).toHaveBeenCalledTimes(1);
       expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith(null, null);
+    });
+
+    it.each(['compositionend', 'refocus'])(
+      'ignores target-only IME cancellation and allows deletion after %s',
+      (reset) => {
+        const { container, input, onClear, onChange } = setupTargetOnlyInput();
+        fireEvent.compositionStart(input);
+        fireEvent.change(input, { target: { value: 'ㄅ' } });
+        if (reset === 'refocus') {
+          triggerBlur(input);
+        }
+        fireEvent.change(input, { target: { value: '' } });
+        expect(onClear).not.toHaveBeenCalled();
+        expect(onChange).not.toHaveBeenCalled();
+
+        if (reset === 'compositionend') {
+          fireEvent.compositionEnd(input);
+          fireEvent.change(input, { target: { value: '2000-11-11' } });
+        } else {
+          closePicker(container);
+          expect(input).toHaveValue('2000-11-11');
+          openPicker(container);
+        }
+        fireEvent.change(input, { target: { value: '' } });
+        expect(onClear).toHaveBeenCalledTimes(1);
+        expect(onChange).toHaveBeenCalledWith(null, null);
+      },
+    );
+
+    it('tracks target-only IME cancellation without composition events', () => {
+      const { input, onClear, onChange } = setupTargetOnlyInput();
+      fireEvent.input(input, { target: { value: 'ㄅ' }, isComposing: true });
+      fireEvent.input(input, { target: { value: '' }, isComposing: true });
+      expect(onClear).not.toHaveBeenCalled();
+      expect(onChange).not.toHaveBeenCalled();
+
+      fireEvent.change(input, { target: { value: '2000-11-11' } });
+      fireEvent.input(input, { target: { value: '' }, isComposing: false });
+      expect(onClear).toHaveBeenCalledTimes(1);
       expect(onChange).toHaveBeenCalledWith(null, null);
     });
 
