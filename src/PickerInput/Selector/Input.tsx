@@ -23,6 +23,7 @@ import type { PickerRef } from '../../interface';
 
 export interface InputRef extends PickerRef {
   inputElement: HTMLInputElement;
+  finishInput: VoidFunction;
 }
 
 export interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange'> {
@@ -31,10 +32,10 @@ export interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElem
   active?: boolean;
   /** Used for single picker only */
   showActiveCls?: boolean;
-  suffixIcon?: React.ReactNode;
+  suffix?: React.ReactNode;
   value?: string;
-  preserveInputOnValueChange?: (inputValue: string, value: string) => boolean;
-  onChange: (value: string) => void;
+  /** Returns the primary format of a valid multi-format edit. */
+  onChange: (value: string) => string | undefined;
   onSubmit: VoidFunction;
   /** Meaning current is from the hover cell getting the placeholder text */
   helped?: boolean;
@@ -54,7 +55,7 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
     className,
     active,
     showActiveCls = true,
-    suffixIcon,
+    suffix,
     format,
     validateFormat,
     onChange,
@@ -66,7 +67,6 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
     preserveInvalidOnBlur = false,
     invalid,
     clearIcon,
-    preserveInputOnValueChange,
     // Pass to input
     ...restProps
   } = props;
@@ -83,28 +83,52 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
   // ======================== Value =========================
   const [focused, setFocused] = React.useState(false);
   const [internalInputValue, setInputValue] = React.useState<string>(value);
-  const inputValueRef = React.useRef(value);
+  const editRef = React.useRef<{ text: string; formatted: string }>(null);
   const [focusCellText, setFocusCellText] = React.useState<string>('');
   const [focusCellIndex, setFocusCellIndex] = React.useState<number>(null);
   const [forceSelectionSyncMark, forceSelectionSync] = React.useState<object>(null);
 
   const inputValue = internalInputValue || '';
   const updateInputValue = useEvent((nextValue: string) => {
-    inputValueRef.current = nextValue;
+    editRef.current = null;
     setInputValue(nextValue);
   });
 
-  const shouldPreserveInput = useEvent(
-    (nextValue: string) =>
-      (focused || active) && preserveInputOnValueChange?.(inputValueRef.current || '', nextValue),
-  );
+  // A submit can leave both the active field and its formatted value unchanged.
+  const finishInput = useEvent(() => {
+    const edit = editRef.current;
+    editRef.current = null;
+    if (edit && edit.formatted === value) {
+      // The change and submit can be batched before the input re-renders.
+      setInputValue((current) => (current === edit.text ? value : current));
+    }
+  });
+
+  const shouldPreserveInput = useEvent(() => {
+    const edit = editRef.current;
+    return active && !helped && edit && edit.text === inputValue && edit.formatted === value;
+  });
+
+  // Activity can detach the selector ref before blur finishes the edit.
+  React.useEffect(() => {
+    return () => {
+      editRef.current = null;
+    };
+  }, []);
 
   // Sync value if needed
   React.useEffect(() => {
-    if (!shouldPreserveInput(value)) {
+    if (!shouldPreserveInput()) {
       updateInputValue(value);
     }
   }, [value, shouldPreserveInput, updateInputValue]);
+
+  // A preview of the same date does not trigger the value effect.
+  React.useEffect(() => {
+    if (helped) {
+      finishInput();
+    }
+  }, [helped, finishInput]);
 
   // ========================= Refs =========================
   const holderRef = React.useRef<HTMLDivElement>(null);
@@ -115,6 +139,7 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
   React.useImperativeHandle(ref, () => ({
     nativeElement: holderRef.current,
     inputElement: inputRef.current,
+    finishInput,
     focus: (options) => {
       inputRef.current.focus(options);
     },
@@ -147,7 +172,6 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
    * Triggered by paste, keyDown and focus to show format
    */
   const triggerInputChange = useEvent((text: string) => {
-    inputValueRef.current = text;
     if (validateFormat(text)) {
       onChange(text);
     }
@@ -163,7 +187,10 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
 
       onModify(text);
       updateInputValue(text);
-      onChange(text);
+      const formatted = onChange(text);
+      if (formatted !== undefined && formatted !== text) {
+        editRef.current = { text, formatted };
+      }
     }
   };
 
@@ -432,7 +459,7 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
         className={classNames.input}
         style={styles.input}
       />
-      <Icon icon={suffixIcon} />
+      <Icon icon={suffix} />
       {clearIcon}
     </div>
   );

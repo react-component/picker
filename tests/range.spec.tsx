@@ -109,6 +109,60 @@ describe('Picker.Range', () => {
   }
 
   describe('value', () => {
+    it('restores the primary format after a delayed blur while Activity is hidden', async () => {
+      const date = getDay('2024-12-01');
+      const onBlur = jest.fn();
+      const onChange = jest.fn();
+      const renderPicker = (mode: 'visible' | 'hidden') => (
+        <React.Activity mode={mode}>
+          <DayRangePicker
+            open
+            format={['DD-MM-YYYY', 'DD-MM-YY']}
+            defaultValue={[date, date]}
+            onBlur={onBlur}
+            onChange={onChange}
+          />
+        </React.Activity>
+      );
+      const { container, rerender } = render(renderPicker('visible'));
+      const start = container.querySelector('input');
+      triggerFocus(start);
+      expect(start).toHaveValue('01-12-2024');
+      inputValue('01-12-24');
+      expect(start).toHaveValue('01-12-24');
+
+      rerender(renderPicker('hidden'));
+      fireEvent.blur(start, { relatedTarget: null });
+      await waitFakeTimer();
+      expect(onBlur).toHaveBeenCalledTimes(1);
+
+      rerender(renderPicker('visible'));
+      expect(container.querySelector('input')).toBe(start);
+      matchValues(container, '01-12-2024', '01-12-2024');
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('normalizes the alternate format on Tab from the end field without submitting', () => {
+      const onChange = jest.fn();
+      const { container } = render(
+        <DayRangePicker
+          open
+          allowClear
+          format={['DD-MM-YYYY', 'DD-MM-YY']}
+          defaultValue={[getDay('2024-11-01'), getDay('2024-11-30')]}
+          onChange={onChange}
+        />,
+      );
+      const end = container.querySelectorAll('input')[1];
+      triggerFocus(end);
+      inputValue('01-12-24', 1);
+      expect(end).toHaveValue('01-12-24');
+      fireEvent.keyDown(end, { key: 'Tab' });
+      triggerFocus(container.querySelector<HTMLButtonElement>('.rc-picker-clear'));
+      expect(onChange).not.toHaveBeenCalled();
+      matchValues(container, '01-11-2024', '01-12-2024');
+    });
+
     it('defaultValue', () => {
       const { container } = render(
         <DayRangePicker defaultValue={[getDay('1989-11-28'), getDay('1990-09-03')]} />,
@@ -318,7 +372,7 @@ describe('Picker.Range', () => {
       fireEvent.click(baseElement.querySelectorAll('.rc-picker-input')[0]);
       expect(baseElement.querySelector('.rc-picker-dropdown-hidden')).toBeFalsy();
       fireEvent.click(baseElement.querySelector('.rc-picker-cell-inner'));
-      fireEvent.click(baseElement.querySelector('.rc-picker-ok button'));
+      fireEvent.click(baseElement.querySelector('.rc-picker-ok'));
 
       act(() => {
         jest.runAllTimers();
@@ -333,7 +387,7 @@ describe('Picker.Range', () => {
       fireEvent.click(baseElement.querySelectorAll('.rc-picker-input')[1]);
       expect(baseElement.querySelector('.rc-picker-dropdown-hidden')).toBeFalsy();
       selectCell(11);
-      fireEvent.click(baseElement.querySelector('.rc-picker-ok button'));
+      fireEvent.click(baseElement.querySelector('.rc-picker-ok'));
 
       act(() => {
         jest.runAllTimers();
@@ -613,7 +667,7 @@ describe('Picker.Range', () => {
 
       openPicker(container);
       selectCell(13);
-      fireEvent.click(document.querySelector('.rc-picker-ok button'));
+      fireEvent.click(document.querySelector('.rc-picker-ok'));
       selectCell(23);
 
       matchValues(container, '1990-09-13 01:02:03', '1990-09-23 05:06:07');
@@ -768,6 +822,41 @@ describe('Picker.Range', () => {
         expect(findCell(end)).not.toHaveClass('rc-picker-cell-range-end');
       });
     });
+
+    it.each([true, false])(
+      'should keep the pending selection when hovering with needConfirm=%s',
+      async (needConfirm) => {
+        const { container } = render(<DayRangePicker showTime needConfirm={needConfirm} />);
+        openPicker(container);
+        selectCell(11);
+
+        expect(findCell(11)).toHaveClass('rc-picker-cell-range-start');
+
+        fireEvent.mouseEnter(findCell(22));
+        await waitFakeTimer();
+
+        expect(container.querySelectorAll('input')[0]).toHaveValue('1990-09-22 00:00:00');
+        expect(findCell(11)).toHaveClass('rc-picker-cell-selected');
+        expect(findCell(11)).not.toHaveClass('rc-picker-cell-range-start');
+        expect(findCell(22)).toHaveClass('rc-picker-cell-hover');
+        expect(findCell(22)).not.toHaveClass('rc-picker-cell-range-start');
+      },
+    );
+
+    it('should keep range hover after the first field is confirmed', async () => {
+      const { container } = render(<DayRangePicker showTime />);
+      openPicker(container);
+      selectCell(11);
+      fireEvent.click(document.querySelector('.rc-picker-ok'));
+      selectCell(22);
+
+      fireEvent.mouseEnter(findCell(25));
+      await waitFakeTimer();
+
+      expect(findCell(11)).toHaveClass('rc-picker-cell-range-start');
+      expect(findCell(15)).toHaveClass('rc-picker-cell-in-range');
+      expect(findCell(25)).toHaveClass('rc-picker-cell-range-end');
+    });
   });
 
   it('should close when user focus out', () => {
@@ -794,7 +883,7 @@ describe('Picker.Range', () => {
     const { container } = render(
       <DayRangePicker
         defaultValue={[getDay('1990-09-03'), getDay('1990-09-03')]}
-        suffixIcon={<span className="suffix-icon" />}
+        suffix={<span className="suffix-icon" />}
         clearIcon={<span className="suffix-icon" />}
         allowClear
       />,
@@ -935,7 +1024,7 @@ describe('Picker.Range', () => {
     openPicker(container);
 
     // Not trigger when not value
-    expect(document.querySelector<HTMLButtonElement>('.rc-picker-ok button').disabled).toBeTruthy();
+    expect(document.querySelector<HTMLButtonElement>('.rc-picker-ok').disabled).toBeTruthy();
     expect(onCalendarChange).not.toHaveBeenCalled();
 
     // Trigger when start Ok'd
@@ -944,7 +1033,7 @@ describe('Picker.Range', () => {
     expect(onCalendarChange).toHaveBeenCalledWith(expect.anything(), ['1990-09-11 00:00:00', ''], {
       range: 'start',
     });
-    fireEvent.click(document.querySelector('.rc-picker-ok button'));
+    fireEvent.click(document.querySelector('.rc-picker-ok'));
     expect(onCalendarChange).toHaveBeenCalledWith(
       [expect.anything(), null],
       ['1990-09-11 00:00:00', ''],
@@ -961,7 +1050,7 @@ describe('Picker.Range', () => {
       ['1990-09-11 00:00:00', '1990-09-23 00:00:00'],
       { range: 'end' },
     );
-    fireEvent.click(document.querySelector('.rc-picker-ok button'));
+    fireEvent.click(document.querySelector('.rc-picker-ok'));
     expect(onOk).toHaveBeenCalledWith([expect.anything(), expect.anything()]);
   });
 
@@ -1117,11 +1206,11 @@ describe('Picker.Range', () => {
       openPicker(container);
       selectCell(15);
       fireEvent.click(findLast(document.querySelector('ul'), 'li'));
-      fireEvent.click(document.querySelector('.rc-picker-ok button'));
+      fireEvent.click(document.querySelector('.rc-picker-ok'));
 
       selectCell(15);
       fireEvent.click(document.querySelector('ul').querySelector('li'));
-      fireEvent.click(document.querySelector('.rc-picker-ok button'));
+      fireEvent.click(document.querySelector('.rc-picker-ok'));
 
       expect(onChange).toHaveBeenCalledWith(expect.anything(), [
         '1990-09-15 00:00:00',
@@ -1141,10 +1230,10 @@ describe('Picker.Range', () => {
         );
         openPicker(container);
         fireEvent.click(findLast(document.querySelector('ul'), 'li'));
-        fireEvent.click(document.querySelector('.rc-picker-ok button'));
+        fireEvent.click(document.querySelector('.rc-picker-ok'));
 
         fireEvent.click(document.querySelector('ul').querySelectorAll('li')[2]);
-        fireEvent.click(document.querySelector('.rc-picker-ok button'));
+        fireEvent.click(document.querySelector('.rc-picker-ok'));
 
         expect(onChange).toHaveBeenCalledWith(expect.anything(), [start, end]);
 
@@ -1676,14 +1765,14 @@ describe('Picker.Range', () => {
 
     openPicker(container);
 
-    expect(document.querySelector<HTMLButtonElement>('.rc-picker-ok button').disabled).toBeTruthy();
+    expect(document.querySelector<HTMLButtonElement>('.rc-picker-ok').disabled).toBeTruthy();
 
     fireEvent.click(
       document.querySelector('.rc-picker-time-panel-column').querySelectorAll('li')[6],
     );
 
     expect(document.querySelectorAll('input')[0].value).toEqual('2020-07-24 06:00:00');
-    expect(document.querySelector<HTMLButtonElement>('.rc-picker-ok button').disabled).toBeTruthy();
+    expect(document.querySelector<HTMLButtonElement>('.rc-picker-ok').disabled).toBeTruthy();
   });
 
   // https://github.com/ant-design/ant-design/issues/26024
@@ -1724,10 +1813,10 @@ describe('Picker.Range', () => {
     openPicker(container);
 
     selectCell(24);
-    fireEvent.click(document.querySelector('.rc-picker-ok button'));
+    fireEvent.click(document.querySelector('.rc-picker-ok'));
 
     fireEvent.click(document.querySelector('ul').querySelector('li'));
-    fireEvent.click(document.querySelector('.rc-picker-ok button'));
+    fireEvent.click(document.querySelector('.rc-picker-ok'));
 
     matchValues(container, '1990-09-24 00:00:00', '1990-09-24 00:00:00');
   });
@@ -1737,10 +1826,10 @@ describe('Picker.Range', () => {
     openPicker(container, 1);
 
     selectCell(24);
-    fireEvent.click(document.querySelector('.rc-picker-ok button'));
+    fireEvent.click(document.querySelector('.rc-picker-ok'));
 
     fireEvent.click(document.querySelector('ul').querySelector('li'));
-    fireEvent.click(document.querySelector('.rc-picker-ok button'));
+    fireEvent.click(document.querySelector('.rc-picker-ok'));
 
     matchValues(container, '1990-09-24 00:00:00', '1990-09-24 00:00:00');
   });
@@ -1835,7 +1924,7 @@ describe('Picker.Range', () => {
         allowClear
         defaultValue={[getDay('1990-09-03'), getDay('1989-11-28')]}
         clearIcon={<span>X</span>}
-        suffixIcon={<span>O</span>}
+        suffix={<span>O</span>}
       />,
     );
     openPicker(container, 1);
@@ -1871,7 +1960,7 @@ describe('Picker.Range', () => {
         allowClear
         defaultValue={[getDay('1990-09-03'), getDay('1989-11-28')]}
         clearIcon={<span>X</span>}
-        suffixIcon={<span>O</span>}
+        suffix={<span>O</span>}
       />,
     );
     openPicker(container, 1);
@@ -1934,7 +2023,7 @@ describe('Picker.Range', () => {
         allowClear
         defaultValue={[getDay('1990-09-03'), getDay('1989-11-28')]}
         clearIcon={<span>X</span>}
-        suffixIcon={<span>O</span>}
+        suffix={<span>O</span>}
       />,
     );
     openPicker(container, 1);
@@ -2133,7 +2222,7 @@ describe('Picker.Range', () => {
 
     for (let i = 0; i < 2; i++) {
       selectCell(24);
-      fireEvent.click(document.querySelector('.rc-picker-ok button'));
+      fireEvent.click(document.querySelector('.rc-picker-ok'));
 
       await waitFakeTimer();
     }
@@ -2345,7 +2434,7 @@ describe('Picker.Range', () => {
     // Confirm the start date. / 确认开始日期。
     openPicker(container);
     selectCell(5);
-    fireEvent.click(document.querySelector('.rc-picker-ok button'));
+    fireEvent.click(document.querySelector('.rc-picker-ok'));
 
     // Select an end date without confirming it. / 选择结束日期，但不确认。
     selectCell(10);
@@ -2375,7 +2464,7 @@ describe('Picker.Range', () => {
     // 确认 start，然后保留一个已修改但未确认的 end 值。
     openPicker(container);
     selectCell(5);
-    fireEvent.click(document.querySelector('.rc-picker-ok button'));
+    fireEvent.click(document.querySelector('.rc-picker-ok'));
     selectCell(10);
     expect(endInput).not.toHaveValue('');
 
@@ -2401,7 +2490,7 @@ describe('Picker.Range', () => {
     // 确认 start，借助允许为空的 end 切回，再次修改 start。
     openPicker(container);
     selectCell(5);
-    fireEvent.click(document.querySelector('.rc-picker-ok button'));
+    fireEvent.click(document.querySelector('.rc-picker-ok'));
     openPicker(container);
     selectCell(10);
 
@@ -2422,7 +2511,7 @@ describe('Picker.Range', () => {
 
     openPicker(container);
     selectCell(5);
-    fireEvent.click(document.querySelector('.rc-picker-ok button'));
+    fireEvent.click(document.querySelector('.rc-picker-ok'));
 
     expect(document.activeElement).toBe(endInput);
     expect(container.querySelectorAll('.rc-picker-input')[1]).toHaveClass('rc-picker-input-active');

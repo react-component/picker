@@ -151,11 +151,6 @@ export default function useInputProps<DateType extends object = any>(
 
       value: getProp(valueTexts) || '',
 
-      preserveInputOnValueChange: (text: string, nextValue: string) => {
-        const parsed = validateFormat(text);
-        return !!parsed && getText(parsed) === nextValue;
-      },
-
       invalid: getProp(invalid),
 
       placeholder: getProp(placeholder),
@@ -186,7 +181,7 @@ export default function useInputProps<DateType extends object = any>(
         if (parsed) {
           onInvalid(false, index);
           onChange(parsed, index);
-          return;
+          return !inputReadOnly && !maskFormat && format.length > 1 ? getText(parsed) : undefined;
         }
 
         // Tell outer that the value typed is invalid.

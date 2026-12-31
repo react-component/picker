@@ -1,4 +1,4 @@
-import { warning } from '@rc-component/util';
+import { type AllowClearConfig, useAllowClear, warning } from '@rc-component/util';
 import * as React from 'react';
 import useLocale from '../../hooks/useLocale';
 import { fillShowTimeConfig, getTimeProps } from '../../hooks/useTimeConfig';
@@ -24,6 +24,8 @@ type PickedProps<DateType extends object = any> = Pick<
   | 'order'
   | 'components'
   | 'inputRender'
+  | 'suffix'
+  | 'suffixIcon'
   | 'clearIcon'
   | 'allowClear'
   | 'needConfirm'
@@ -80,6 +82,7 @@ export default function useFilledProps<
   filledProps: Omit<InProps, keyof UpdaterProps | 'showTime' | 'value' | 'defaultValue'> &
     UpdaterProps & {
       picker: PickerMode;
+      clearConfig: AllowClearConfig;
       showTime?: ExcludeBooleanType<InProps['showTime']>;
       value?: ToArrayType<InProps['value'], DateType>;
       defaultValue?: ToArrayType<InProps['value'], DateType>;
@@ -103,6 +106,8 @@ export default function useFilledProps<
     order = true,
     components = {},
     inputRender,
+    suffix,
+    suffixIcon,
     allowClear,
     clearIcon,
     needConfirm,
@@ -120,6 +125,7 @@ export default function useFilledProps<
     defaultPickerValue,
   } = props;
 
+  const clearConfig = useAllowClear(allowClear ?? true);
   const values = useList(value);
   const defaultValues = useList(defaultValue);
   const pickerValues = useList(pickerValue);
@@ -148,8 +154,9 @@ export default function useFilledProps<
   );
 
   // ======================= Warning ========================
-  if (process.env.NODE_ENV !== 'production' && picker === 'time') {
+  if (process.env.NODE_ENV !== 'production') {
     if (
+      picker === 'time' &&
       ['disabledHours', 'disabledMinutes', 'disabledSeconds'].some((key) => (props as any)[key])
     ) {
       warning(
@@ -157,6 +164,11 @@ export default function useFilledProps<
         `'disabledHours', 'disabledMinutes', 'disabledSeconds' will be removed in the next major version, please use 'disabledTime' instead.`,
       );
     }
+
+    warning(
+      !components.button,
+      `'components.button' is deprecated. Please use 'components.okButton' instead.`,
+    );
   }
 
   // ======================== Props =========================
@@ -171,7 +183,11 @@ export default function useFilledProps<
       classNames,
       order,
       components: { input: inputRender, ...components },
-      clearIcon: fillClearIcon(prefixCls, allowClear, clearIcon),
+      suffix: suffix ?? suffixIcon,
+      clearConfig: {
+        ...clearConfig,
+        clearIcon: fillClearIcon(prefixCls, clearConfig, clearIcon),
+      },
       showTime: mergedShowTime,
       value: values,
       defaultValue: defaultValues,
@@ -179,7 +195,7 @@ export default function useFilledProps<
       defaultPickerValue: defaultPickerValues,
       ...updater?.(),
     }),
-    [props],
+    [props, clearConfig],
   );
 
   // ======================== Format ========================

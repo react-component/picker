@@ -147,6 +147,7 @@ export default function useRangeValueChange<FieldValue = unknown>(
   triggerCalendarChange: TriggerCalendarChange<FieldValue>,
   flushSubmit: FlushSubmit,
   resetValue: ResetValue,
+  finishInput?: (index?: number) => void,
 ): UseRangeValueChangeReturn<FieldValue> {
   // ============================= State =============================
 
@@ -385,6 +386,10 @@ export default function useRangeValueChange<FieldValue = unknown>(
 
       const action = resolveAction(currentIndex, index, source, value);
       const actionIndex = currentIndex ?? index;
+
+      if (source !== 'input' && action !== 'abort') {
+        finishInput?.(action === 'resetAll' ? undefined : actionIndex);
+      }
 
       switch (action) {
         case 'modify':

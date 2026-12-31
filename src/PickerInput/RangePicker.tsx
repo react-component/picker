@@ -24,6 +24,7 @@ import type {
 import type { PickerPanelProps } from '../PickerPanel';
 import PickerTrigger from '../PickerTrigger';
 import { pickTriggerProps } from '../PickerTrigger/util';
+import { isSameTimestamp } from '../utils/dateUtil';
 import { fillIndex, getFromDate, toArray } from '../utils/miscUtil';
 import PickerContext from './context';
 import useCellRender from './hooks/useCellRender';
@@ -217,7 +218,7 @@ function RangePicker<DateType extends object = any>(
     // Format
     inputReadOnly,
 
-    suffixIcon,
+    suffix,
 
     // Focus
     onFocus,
@@ -239,6 +240,7 @@ function RangePicker<DateType extends object = any>(
 
   // ========================= Refs =========================
   const selectorRef = usePickerRef<Parameters<RangePickerRef['focus']>[0], RangeSelectorRef>(ref);
+  const finishInput = (index?: number) => selectorRef.current?.finishInput(index);
   const popupRef = React.useRef<HTMLDivElement>(null);
 
   // ======================= Semantic =======================
@@ -271,8 +273,9 @@ function RangePicker<DateType extends object = any>(
   const calendarValue = getCalendarValue();
 
   // ======================== Focus =========================
+  // Activity may detach the selector ref before a pending blur event is handled.
   const isInternalPickerElement = useEvent((element: EventTarget | null) =>
-    isTargetInContainers(element, [selectorRef.current.nativeElement, popupRef.current]),
+    isTargetInContainers(element, [selectorRef.current?.nativeElement, popupRef.current]),
   );
 
   const [focused, onFieldFocus, onFieldBlur] = useFocusEvents(
@@ -288,6 +291,7 @@ function RangePicker<DateType extends object = any>(
       });
     },
     () => {
+      finishInput();
       triggerOpen(false);
     },
   );
@@ -339,6 +343,7 @@ function RangePicker<DateType extends object = any>(
     triggerFieldCalendarChange,
     flushFieldSubmit,
     resetValue,
+    finishInput,
   );
 
   useFocusLock(rangeValueIndex, forceFocus, selectorRef, popupRef, triggerOpen);
@@ -487,6 +492,7 @@ function RangePicker<DateType extends object = any>(
   };
 
   const onSelectorClear = () => {
+    finishInput();
     resetRangeValueChange();
     triggerSubmitChange(null);
     triggerOpen(false, { force: true });
@@ -501,6 +507,17 @@ function RangePicker<DateType extends object = any>(
   const hoverValues = React.useMemo(() => {
     return internalHoverValues || calendarValue;
   }, [calendarValue, internalHoverValues]);
+
+  // "Weak" hover only highlights the hovered cell instead of composing a range.
+  // Use it while choosing the first value so the pending selection remains selected.
+  const showWeakHover =
+    // Preset hover always previews the whole range.
+    hoverSource === 'cell' &&
+    // Once the other field has a value, range hover takes precedence.
+    !calendarValue[(activeIndex + 1) % 2] &&
+    // Only a changed active value needs weak hover.
+    !isSameTimestamp(generateConfig, calendarValue[activeIndex], mergedValue[activeIndex]);
+  const activeHoverValue = internalHoverValues?.[activeIndex];
 
   // Clean up `internalHoverValues` when closed
   React.useEffect(() => {
@@ -537,6 +554,7 @@ function RangePicker<DateType extends object = any>(
     const passed = triggerSubmitChange(nextValues);
 
     if (passed) {
+      finishInput();
       triggerOpen(false, { force: true });
     }
   };
@@ -640,7 +658,8 @@ function RangePicker<DateType extends object = any>(
       defaultOpenValue={toArray(showTime?.defaultOpenValue)[activeIndex]}
       onPickerValueChange={setCurrentPickerValue}
       // Hover
-      hoverValue={hoverValues}
+      hoverValue={showWeakHover && activeHoverValue ? [activeHoverValue] : null}
+      hoverRangeValue={showWeakHover ? null : hoverValues}
       onHover={onPanelHover}
       // Submit
       needConfirm={needConfirm}
@@ -706,6 +725,8 @@ function RangePicker<DateType extends object = any>(
       locale,
       generateConfig,
       button: components.button,
+      nowButton: components.nowButton,
+      okButton: components.okButton,
       input: components.input,
       classNames: mergedClassNames,
       styles: mergedStyles,
@@ -715,6 +736,8 @@ function RangePicker<DateType extends object = any>(
       locale,
       generateConfig,
       components.button,
+      components.nowButton,
+      components.okButton,
       components.input,
       mergedClassNames,
       mergedStyles,
@@ -777,7 +800,7 @@ function RangePicker<DateType extends object = any>(
           className={clsx(filledProps.className, rootClassName, mergedClassNames.root)}
           style={{ ...mergedStyles.root, ...filledProps.style }}
           // Icon
-          suffixIcon={suffixIcon}
+          suffix={suffix}
           // Active
           activeIndex={focused || mergedOpen ? activeIndex : null}
           activeHelp={!!internalHoverValues}
