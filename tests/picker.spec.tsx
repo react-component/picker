@@ -380,6 +380,132 @@ describe('Picker.Basic', () => {
       });
     });
 
+    describe('mask keyboard clearing', () => {
+      function setup(props: React.ComponentProps<typeof DayPicker> = {}) {
+        const onClear = jest.fn();
+        const onChange = jest.fn();
+        const { container } = render(
+          <DayPicker
+            defaultValue={getDay('2000-11-11')}
+            format={{ format: 'YYYY-MM-DD', type: 'mask' }}
+            onChange={onChange}
+            onClear={onClear}
+            {...props}
+          />,
+        );
+        const input = container.querySelector('input');
+        triggerFocus(input);
+        return { input, onChange, onClear };
+      }
+
+      it('keeps Ctrl+A across frames and clears invalid text with Backspace', async () => {
+        const { input, onChange, onClear } = setup({ defaultValue: null });
+        for (const key of '20240231') {
+          fireEvent.keyDown(input, { key });
+        }
+        expect(input).toHaveValue('2024-02-31');
+
+        fireEvent.keyDown(input, { key: 'a', ctrlKey: true });
+        await waitFakeTimer(16, 2);
+        expect([input.selectionStart, input.selectionEnd]).toEqual([0, 10]);
+        expect(fireEvent.keyDown(input, { key: 'Backspace' })).toBe(false);
+        expect(input).toHaveValue('YYYY-MM-DD');
+        expect(isOpen()).toBeFalsy();
+
+        triggerBlur(input);
+        await waitFakeTimer();
+        expect(input).toHaveValue('');
+        expect(onClear).toHaveBeenCalledTimes(1);
+        expect(onChange).not.toHaveBeenCalled();
+      });
+
+      it('clears a selected date once with Meta+A and Delete', async () => {
+        const onKeyDown = jest.fn();
+        const { input, onChange, onClear } = setup({ onKeyDown });
+        fireEvent.keyDown(input, { key: 'a', metaKey: true });
+        await waitFakeTimer(16, 2);
+        expect([input.selectionStart, input.selectionEnd]).toEqual([0, 10]);
+        expect(fireEvent.keyDown(input, { key: 'Delete' })).toBe(false);
+        expect(onKeyDown).toHaveBeenCalledTimes(2);
+
+        triggerBlur(input);
+        await waitFakeTimer();
+        expect(input).toHaveValue('');
+        expect(onClear).toHaveBeenCalledTimes(1);
+        expect(onChange).toHaveBeenCalledTimes(1);
+        expect(onChange).toHaveBeenCalledWith(null, null);
+      });
+
+      it('returns to cell deletion after arrow navigation', () => {
+        const { input, onClear } = setup();
+        fireEvent.keyDown(input, { key: 'a', ctrlKey: true });
+        fireEvent.keyDown(input, { key: 'ArrowRight' });
+        expect([input.selectionStart, input.selectionEnd]).toEqual([5, 7]);
+        fireEvent.keyDown(input, { key: 'Backspace' });
+        expect(input).toHaveValue('2000-MM-11');
+        expect(onClear).not.toHaveBeenCalled();
+      });
+
+      it('checks the current selection even after Ctrl+A', () => {
+        const { input, onClear } = setup();
+        fireEvent.keyDown(input, { key: 'a', ctrlKey: true });
+        input.setSelectionRange(0, 9);
+        fireEvent.keyDown(input, { key: 'Delete' });
+        expect(input).toHaveValue('YYYY-11-11');
+        expect(onClear).not.toHaveBeenCalled();
+      });
+
+      it('distinguishes automatic year selection from explicit select all', () => {
+        const { input, onClear } = setup({
+          picker: 'year',
+          format: { format: 'YYYY', type: 'mask' },
+        });
+        expect([input.selectionStart, input.selectionEnd]).toEqual([0, 4]);
+        expect(fireEvent.keyDown(input, { key: 'Delete' })).toBe(false);
+        expect(input).toHaveValue('YYYY');
+        expect(onClear).not.toHaveBeenCalled();
+
+        fireEvent.keyDown(input, { key: 'a', ctrlKey: true });
+        fireEvent.keyDown(input, { key: 'Delete' });
+        expect(onClear).toHaveBeenCalledTimes(1);
+      });
+
+      it.each([{ allowClear: false }, { allowClear: { disabled: true, clearIcon: 'x' } }])(
+        'respects %j for a full selection',
+        (props) => {
+          const { input, onChange, onClear } = setup(props);
+          input.select();
+          fireEvent.keyDown(input, { key: 'Delete' });
+          expect(onClear).not.toHaveBeenCalled();
+          expect(onChange).not.toHaveBeenCalled();
+        },
+      );
+
+      it.each([{ disabled: true }, { inputReadOnly: true }])('keeps %j intact', (props) => {
+        const { input, onClear } = setup(props);
+        input.select();
+        fireEvent.keyDown(input, { key: 'Backspace' });
+        expect(input).toHaveValue('2000-11-11');
+        expect(onClear).not.toHaveBeenCalled();
+      });
+
+      it('ignores composing and cancelled deletion', () => {
+        const { input, onClear } = setup({
+          onKeyDown: (event) => {
+            if (event.key === 'Delete') {
+              event.preventDefault();
+            }
+          },
+        });
+        input.select();
+        fireEvent.keyDown(input, { key: 'Backspace', isComposing: true });
+        fireEvent.keyDown(input, { key: 'Backspace', keyCode: 229 });
+        fireEvent.keyDown(input, { key: 'Delete' });
+        expect(input).toHaveValue('2000-11-11');
+        expect(onClear).not.toHaveBeenCalled();
+      });
+    });
+
     it('does not manually clear when allowClear is false', async () => {
       const onChange = jest.fn();
       const { container } = render(
@@ -392,6 +518,29 @@ describe('Picker.Basic', () => {
       fireEvent.blur(input);
       await waitFakeTimer();
 
+      expect(onChange).not.toHaveBeenCalled();
+      expect(input).toHaveValue('2000-11-11');
+    });
+
+    it('does not manually clear when allowClear.disabled is true', async () => {
+      const onChange = jest.fn();
+      const onClear = jest.fn();
+      const { container } = render(
+        <DayPicker
+          defaultValue={getDay('2000-11-11')}
+          allowClear={{ disabled: true, clearIcon: 'custom' }}
+          onChange={onChange}
+          onClear={onClear}
+        />,
+      );
+      const input = container.querySelector('input');
+
+      openPicker(container);
+      fireEvent.change(input, { target: { value: '' } });
+      fireEvent.blur(input);
+      await waitFakeTimer();
+
+      expect(onClear).not.toHaveBeenCalled();
       expect(onChange).not.toHaveBeenCalled();
       expect(input).toHaveValue('2000-11-11');
     });
@@ -666,7 +815,7 @@ describe('Picker.Basic', () => {
       const onCalendarChange = jest.fn();
       const { container } = render(<DayPicker onCalendarChange={onCalendarChange} showToday />);
       openPicker(container);
-      fireEvent.click(document.querySelector('.rc-picker-now-btn'));
+      fireEvent.click(document.querySelector('.rc-picker-now'));
       expect(isSame(onCalendarChange.mock.calls[0][0], '1990-09-03')).toBeTruthy();
     });
 
@@ -676,10 +825,8 @@ describe('Picker.Basic', () => {
         <DayPicker onCalendarChange={onCalendarChange} disabledDate={() => true} showToday />,
       );
       openPicker(container);
-      expect(document.querySelector('.rc-picker-now-btn')).toHaveClass(
-        'rc-picker-now-btn-disabled',
-      );
-      fireEvent.click(document.querySelector('.rc-picker-now-btn'));
+      expect(document.querySelector('.rc-picker-now')).toBeDisabled();
+      fireEvent.click(document.querySelector('.rc-picker-now'));
       expect(onCalendarChange).not.toHaveBeenCalled();
     });
 
@@ -687,7 +834,7 @@ describe('Picker.Basic', () => {
       it(`not works on ${name}`, () => {
         const { container } = render(<DayPicker picker={name as any} showToday />);
         openPicker(container);
-        expect(document.querySelector('.rc-picker-now-btn')).toBeFalsy();
+        expect(document.querySelector('.rc-picker-now')).toBeFalsy();
       });
     });
   });
@@ -742,7 +889,7 @@ describe('Picker.Basic', () => {
       const onCalendarChange = jest.fn();
       const { container } = render(<DayPicker onCalendarChange={onCalendarChange} showTime />);
       openPicker(container);
-      fireEvent.click(document.querySelector('.rc-picker-now > a'));
+      fireEvent.click(document.querySelector('.rc-picker-now'));
 
       expect(
         isSame(onCalendarChange.mock.calls[0][0], '1990-09-03 00:00:00', 'second'),
@@ -755,7 +902,7 @@ describe('Picker.Basic', () => {
         <DayPicker onCalendarChange={onCalendarChange} showNow={false} />,
       );
       openPicker(container);
-      expect(document.querySelector('.rc-picker-now > a')).toBeFalsy();
+      expect(document.querySelector('.rc-picker-now')).toBeFalsy();
     });
 
     it('datetime close showNow', () => {
@@ -764,7 +911,7 @@ describe('Picker.Basic', () => {
         <DayPicker onCalendarChange={onCalendarChange} showTime showNow={false} />,
       );
       openPicker(container);
-      expect(document.querySelector('.rc-picker-now > a')).toBeFalsy();
+      expect(document.querySelector('.rc-picker-now')).toBeFalsy();
     });
 
     it('time should display now', () => {
@@ -774,7 +921,7 @@ describe('Picker.Basic', () => {
       openPicker(container);
       expect(document.querySelector('.rc-picker-header')).toBeFalsy();
 
-      fireEvent.click(document.querySelector('.rc-picker-now > a'));
+      fireEvent.click(document.querySelector('.rc-picker-now'));
 
       expect(
         isSame(onCalendarChange.mock.calls[0][0], '1990-09-03 00:00:00', 'second'),
@@ -787,7 +934,7 @@ describe('Picker.Basic', () => {
         <DayPicker onCalendarChange={onCalendarChange} picker="time" showNow={false} />,
       );
       openPicker(container);
-      expect(document.querySelector('.rc-picker-now > a')).toBeFalsy();
+      expect(document.querySelector('.rc-picker-now')).toBeFalsy();
     });
   });
 
@@ -800,7 +947,7 @@ describe('Picker.Basic', () => {
       );
 
       openPicker(container);
-      fireEvent.click(document.querySelector('.rc-picker-now > a'));
+      fireEvent.click(document.querySelector('.rc-picker-now'));
 
       expect(
         isSame(onCalendarChange.mock.calls[0][0], '1990-09-03 00:10:00', 'second'),
@@ -809,10 +956,10 @@ describe('Picker.Basic', () => {
     });
 
     it('should show warning when hour step is invalid', () => {
-      expect(errorSpy).not.toBeCalled();
+      expect(errorSpy).not.toHaveBeenCalled();
       const { container } = render(<DayPicker picker="time" hourStep={9} />);
       openPicker(container);
-      expect(errorSpy).toBeCalledWith(
+      expect(errorSpy).toHaveBeenCalledWith(
         'Warning: `hourStep` 9 is invalid. It should be a factor of 24.',
       );
     });
@@ -839,24 +986,24 @@ describe('Picker.Basic', () => {
 
       fireEvent.click(getByText('PM'));
 
-      expect(onTimeChange).not.toBeCalledWith(9);
-      expect(onTimeChange).toBeCalledWith(21);
+      expect(onTimeChange).not.toHaveBeenCalledWith(9);
+      expect(onTimeChange).toHaveBeenCalledWith(21);
     });
 
     it('should show warning when minute step is invalid', () => {
-      expect(errorSpy).not.toBeCalled();
+      expect(errorSpy).not.toHaveBeenCalled();
       const { container } = render(<DayPicker picker="time" minuteStep={9} />);
       openPicker(container);
-      expect(errorSpy).toBeCalledWith(
+      expect(errorSpy).toHaveBeenCalledWith(
         'Warning: `minuteStep` 9 is invalid. It should be a factor of 60.',
       );
     });
 
     it('should show warning when second step is invalid', () => {
-      expect(errorSpy).not.toBeCalled();
+      expect(errorSpy).not.toHaveBeenCalled();
       const { container } = render(<DayPicker picker="time" secondStep={9} />);
       openPicker(container);
-      expect(errorSpy).toBeCalledWith(
+      expect(errorSpy).toHaveBeenCalledWith(
         'Warning: `secondStep` 9 is invalid. It should be a factor of 60.',
       );
     });
@@ -978,7 +1125,7 @@ describe('Picker.Basic', () => {
     );
 
     openPicker(container);
-    fireEvent.click(document.querySelector('.rc-picker-ok button'));
+    fireEvent.click(document.querySelector('.rc-picker-ok'));
 
     expect(isSame(onChange.mock.calls[0][0], '2000-01-01 00:10:23')).toBeTruthy();
 
@@ -1365,8 +1512,8 @@ describe('Picker.Basic', () => {
 
     fireEvent.click(firstPreset);
 
-    expect(mockPresetValue).toBeCalledTimes(2);
-    expect(onChange).toBeCalledTimes(2);
+    expect(mockPresetValue).toHaveBeenCalledTimes(2);
+    expect(onChange).toHaveBeenCalledTimes(2);
 
     expect(onChange.mock.calls[1][0].format('YYYY-MM-DD HH:mm:ss')).toEqual('2023-05-01 12:34:56');
   });
@@ -1500,13 +1647,13 @@ describe('Picker.Basic', () => {
       container: 'custom-container',
     };
     const popupStyles = {
-      container: { backgroundColor: 'red' },
-      root: { color: 'red' },
-      header: { color: 'purple' },
-      body: { color: 'green' },
-      content: { color: 'blue' },
-      item: { color: 'yellow' },
-      footer: { color: 'orange' },
+      container: { backgroundColor: 'rgb(255, 0, 0)' },
+      root: { color: 'rgb(255, 0, 0)' },
+      header: { color: 'rgb(128, 0, 128)' },
+      body: { color: 'rgb(0, 128, 0)' },
+      content: { color: 'rgb(0, 0, 255)' },
+      item: { color: 'rgb(255, 255, 0)' },
+      footer: { color: 'rgb(255, 165, 0)' },
     };
     render(
       <DayPicker
@@ -1551,9 +1698,9 @@ describe('Picker.Basic', () => {
       item: 'custom-item',
     };
     const customStyles = {
-      body: { color: 'green' },
-      content: { color: 'blue' },
-      item: { color: 'yellow' },
+      body: { color: 'rgb(0, 128, 0)' },
+      content: { color: 'rgb(0, 0, 255)' },
+      item: { color: 'rgb(255, 255, 0)' },
     };
     render(
       <PickerPanel
@@ -1587,14 +1734,14 @@ describe('Picker.Basic', () => {
     };
 
     const testStyles = {
-      root: { color: 'red' },
-      input: { color: 'red' },
-      prefix: { color: 'green' },
-      suffix: { color: 'blue' },
+      root: { color: 'rgb(255, 0, 0)' },
+      input: { color: 'rgb(255, 0, 0)' },
+      prefix: { color: 'rgb(0, 128, 0)' },
+      suffix: { color: 'rgb(0, 0, 255)' },
     };
     const testPopupStyles = {
-      content: { color: 'blue' },
-      item: { color: 'yellow' },
+      content: { color: 'rgb(0, 0, 255)' },
+      item: { color: 'rgb(255, 255, 0)' },
     };
 
     const defaultValue = moment('2019-11-28 01:02:03');
@@ -1765,7 +1912,7 @@ describe('Picker.Basic', () => {
       const onCalendarChange = jest.fn();
       render(<DayPicker picker="time" open showNow onCalendarChange={onCalendarChange} />);
 
-      const submitBtn = document.querySelector('.rc-picker-ok button');
+      const submitBtn = document.querySelector('.rc-picker-ok');
       expect(submitBtn).toHaveAttribute('disabled');
 
       selectCell('00');
@@ -1777,7 +1924,7 @@ describe('Picker.Basic', () => {
       );
       onCalendarChange.mockReset();
 
-      fireEvent.click(document.querySelector('.rc-picker-now-btn'));
+      fireEvent.click(document.querySelector('.rc-picker-now'));
       expect(submitBtn).not.toHaveAttribute('disabled');
       expect(onCalendarChange).toHaveBeenCalledWith(
         expect.anything(),

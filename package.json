@@ -1,6 +1,6 @@
 {
   "name": "@rc-component/picker",
-  "version": "1.14.0",
+  "version": "1.18.0",
   "description": "React date & time picker",
   "keywords": [
     "react",
@@ -179,7 +179,7 @@
     "@rc-component/overflow": "^1.0.0",
     "@rc-component/resize-observer": "^1.0.0",
     "@rc-component/trigger": "^3.6.15",
-    "@rc-component/util": "^1.13.0",
+    "@rc-component/util": "^1.14.0",
     "clsx": "^2.1.1"
   },
   "devDependencies": {
@@ -401,6 +401,8 @@
     "./locale/uk_UA.js": "./es/locale/uk_UA.mjs",
     "./locale/ur_PK": "./es/locale/ur_PK.mjs",
     "./locale/ur_PK.js": "./es/locale/ur_PK.mjs",
+    "./locale/uz_Cyrl_UZ": "./es/locale/uz_Cyrl_UZ.mjs",
+    "./locale/uz_Cyrl_UZ.js": "./es/locale/uz_Cyrl_UZ.mjs",
     "./locale/uz_UZ": "./es/locale/uz_UZ.mjs",
     "./locale/uz_UZ.js": "./es/locale/uz_UZ.mjs",
     "./locale/vi_VN": "./es/locale/vi_VN.mjs",

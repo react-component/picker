@@ -27,7 +27,7 @@ export default function useInputProps<DateType extends object = any>(
     | 'autoComplete'
     | 'open'
     | 'picker'
-    | 'clearIcon'
+    | 'clearConfig'
   > & {
     id?: string | string[];
     value?: DateType[];
@@ -74,10 +74,10 @@ export default function useInputProps<DateType extends object = any>(
     allHelp,
 
     picker,
-    clearIcon,
+    clearConfig,
   } = props;
 
-  const canClear = isReactRenderable(clearIcon);
+  const canClear = !clearConfig.disabled && isReactRenderable(clearConfig.clearIcon);
 
   // ======================== Parser ========================
   const parseDate = (str: string, formatStr: string) => {

@@ -272,8 +272,9 @@ function RangePicker<DateType extends object = any>(
   const calendarValue = getCalendarValue();
 
   // ======================== Focus =========================
+  // Activity may detach the selector ref before a pending blur event is handled.
   const isInternalPickerElement = useEvent((element: EventTarget | null) =>
-    isTargetInContainers(element, [selectorRef.current.nativeElement, popupRef.current]),
+    isTargetInContainers(element, [selectorRef.current?.nativeElement, popupRef.current]),
   );
 
   const [focused, onFieldFocus, onFieldBlur] = useFocusEvents(
@@ -727,6 +728,8 @@ function RangePicker<DateType extends object = any>(
       locale,
       generateConfig,
       button: components.button,
+      nowButton: components.nowButton,
+      okButton: components.okButton,
       input: components.input,
       classNames: mergedClassNames,
       styles: mergedStyles,
@@ -736,6 +739,8 @@ function RangePicker<DateType extends object = any>(
       locale,
       generateConfig,
       components.button,
+      components.nowButton,
+      components.okButton,
       components.input,
       mergedClassNames,
       mergedStyles,
