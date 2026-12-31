@@ -48,6 +48,10 @@ export interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElem
   clearIcon?: React.ReactNode;
 }
 
+function getInputElement(event: React.SyntheticEvent<HTMLInputElement>) {
+  return event.currentTarget ?? (event.target as HTMLInputElement);
+}
+
 const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
   const {
     className,
@@ -68,7 +72,9 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
     // Pass to input
     ...restProps
   } = props;
-  const { value, onFocus, onBlur, onMouseUp } = props;
+  const { value, onFocus, onBlur, onMouseUp, readOnly, disabled } = props;
+  const isReadOnly = Boolean(readOnly);
+  const isDisabled = Boolean(disabled);
 
   const {
     prefixCls,
@@ -97,6 +103,21 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
   const inputRef = React.useRef<HTMLInputElement>(null);
   // When mousedown get focus, defer selection to mouseUp so click position is used
   const mouseDownRef = React.useRef(false);
+  // Keep the native keydown so a parent can still cancel it as it bubbles.
+  const pendingKeyRef = React.useRef<{
+    keydown: KeyboardEvent;
+    start: number;
+    end: number;
+  }>(null);
+
+  useLayoutEffect(() => {
+    pendingKeyRef.current = null;
+    setFocusCellText('');
+  }, [format, isReadOnly, isDisabled]);
+
+  useLayoutEffect(() => {
+    pendingKeyRef.current = null;
+  }, [value]);
 
   React.useImperativeHandle(ref, () => ({
     nativeElement: holderRef.current,
@@ -120,6 +141,35 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
     return maskFormat.getSelection(focusCellIndex);
   }, [maskFormat, focusCellIndex, helped]);
 
+  useLayoutEffect(() => {
+    const holder = holderRef.current;
+    if (!format || !holder) {
+      return;
+    }
+
+    // React can miss native select, and a synchronous edit may precede it.
+    const checkSelection = (event: Event) => {
+      const pending = pendingKeyRef.current;
+      const input = event.target as HTMLInputElement;
+      if (
+        pending &&
+        input === pending.keydown.target &&
+        typeof input?.selectionStart === 'number' &&
+        typeof input.selectionEnd === 'number' &&
+        (input.selectionStart !== pending.start || input.selectionEnd !== pending.end)
+      ) {
+        pendingKeyRef.current = null;
+      }
+    };
+
+    holder.addEventListener('select', checkSelection, true);
+    holder.addEventListener('beforeinput', checkSelection, true);
+    return () => {
+      holder.removeEventListener('select', checkSelection, true);
+      holder.removeEventListener('beforeinput', checkSelection, true);
+    };
+  }, [format]);
+
   // ======================== Modify ========================
   // When input modify content, trigger `onHelp` if is not the format
   const onModify = (text: string) => {
@@ -140,19 +190,9 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
     onModify(text);
   });
 
-  // Directly trigger `onChange` if `format` is empty
-  const onInternalChange: React.ChangeEventHandler<HTMLInputElement> = (event) => {
-    // Hack `onChange` with format to do nothing
-    if (!format) {
-      const text = event.target.value;
-
-      onModify(text);
-      setInputValue(text);
-      onChange(text);
-    }
-  };
-
   const onFormatPaste: React.ClipboardEventHandler<HTMLInputElement> = (event) => {
+    pendingKeyRef.current = null;
+
     // Block paste until selection is set (after mouseUp when focus was by mousedown)
     if (mouseDownRef.current) {
       event.preventDefault();
@@ -163,6 +203,7 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
     const pasteText = event.clipboardData.getData('text');
 
     if (validateFormat(pasteText)) {
+      setFocusCellText('');
       triggerInputChange(pasteText);
     }
   };
@@ -171,10 +212,13 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
   // When `mouseDown` get focus, it's better to not to change the selection
   // Since the up position maybe not is the first cell
   const onFormatMouseDown: React.MouseEventHandler<HTMLInputElement> = () => {
+    pendingKeyRef.current = null;
     mouseDownRef.current = true;
   };
 
   const onFormatMouseUp: React.MouseEventHandler<HTMLInputElement> = (event) => {
+    pendingKeyRef.current = null;
+    setFocusCellText('');
     const { selectionStart: start } = event.target as HTMLInputElement;
 
     const closeMaskIndex = maskFormat.getMaskCellIndex(start);
@@ -190,6 +234,7 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
 
   // ====================== Focus Blur ======================
   const onFormatFocus: React.FocusEventHandler<HTMLInputElement> = (event) => {
+    pendingKeyRef.current = null;
     setFocused(true);
     setFocusCellIndex(0);
     setFocusCellText('');
@@ -198,13 +243,9 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
   };
 
   const onSharedBlur: React.FocusEventHandler<HTMLInputElement> = (event) => {
-    onBlur(event);
-  };
-
-  const onFormatBlur: React.FocusEventHandler<HTMLInputElement> = (event) => {
     setFocused(false);
-
-    onSharedBlur(event);
+    pendingKeyRef.current = null;
+    onBlur(event);
   };
 
   // ======================== Active ========================
@@ -224,17 +265,7 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
     onKeyDown?.(event);
   };
 
-  const onFormatKeyDown: React.KeyboardEventHandler<HTMLInputElement> = (event) => {
-    // Block key input until selection is set (after mouseUp when focus was by mousedown)
-    if (mouseDownRef.current) {
-      event.preventDefault();
-      return;
-    }
-
-    onSharedKeyDown(event);
-
-    const { key } = event;
-
+  const triggerFormatKey = (key: string) => {
     // Save the cache with cell text
     let nextCellText: string = null;
 
@@ -340,6 +371,77 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
     forceSelectionSync({});
   };
 
+  const isInputEditable = (event: React.SyntheticEvent<HTMLInputElement>) => {
+    const input = getInputElement(event);
+    return focused && !readOnly && !disabled && !input?.readOnly && !input?.disabled;
+  };
+
+  const onFormatKeyDown: React.KeyboardEventHandler<HTMLInputElement> = (event) => {
+    pendingKeyRef.current = null;
+
+    // Block key input until selection is set (after mouseUp when focus was by mousedown)
+    if (mouseDownRef.current) {
+      event.preventDefault();
+      return;
+    }
+
+    onSharedKeyDown(event);
+
+    const { key, ctrlKey, metaKey, altKey } = event;
+    if (key === 'Unidentified') {
+      if (!event.defaultPrevented && !ctrlKey && !metaKey && !altKey && isInputEditable(event)) {
+        const input = getInputElement(event);
+        pendingKeyRef.current = {
+          keydown: event.nativeEvent,
+          start: input?.selectionStart ?? selectionStart,
+          end: input?.selectionEnd ?? selectionEnd,
+        };
+      }
+      return;
+    }
+
+    triggerFormatKey(key);
+  };
+
+  const onInternalChange: React.ChangeEventHandler<HTMLInputElement> = (event) => {
+    const text = event.target.value;
+
+    onModify(text);
+    setInputValue(text);
+    onChange(text);
+  };
+
+  // React skips onChange for same-value replacements. Consume the IME key
+  // only once even when both onInput and onChange fire.
+  const onFormatInput: React.ReactEventHandler<HTMLInputElement> = (event) => {
+    const pending = pendingKeyRef.current?.keydown;
+    pendingKeyRef.current = null;
+
+    if (!pending || pending.defaultPrevented || !isInputEditable(event) || event.defaultPrevented) {
+      return;
+    }
+
+    const nativeEvent = event.nativeEvent as InputEvent;
+    if (!nativeEvent || nativeEvent.defaultPrevented) {
+      return;
+    }
+
+    const { inputType, data } = nativeEvent;
+    if (inputType === 'deleteContentBackward') {
+      triggerFormatKey('Backspace');
+    } else if (inputType === 'deleteContentForward') {
+      triggerFormatKey('Delete');
+    } else if (!inputType || inputType === 'insertText' || inputType === 'insertCompositionText') {
+      const remaining = selectionEnd - selectionStart - focusCellText.length;
+      if (data && data.length <= remaining && /^\d+$/.test(data)) {
+        triggerFormatKey(data);
+      } else {
+        // The IME may have collapsed the selection even though we rejected the edit.
+        forceSelectionSync({});
+      }
+    }
+  };
+
   // ======================== Format ========================
   const rafRef = React.useRef<number | undefined>(undefined);
 
@@ -382,8 +484,8 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
   const inputProps: React.InputHTMLAttributes<HTMLInputElement> = format
     ? {
         onFocus: onFormatFocus,
-        onBlur: onFormatBlur,
         onKeyDown: onFormatKeyDown,
+        onInput: onFormatInput,
         onMouseDown: onFormatMouseDown,
         onMouseUp: onFormatMouseUp,
         onPaste: onFormatPaste,
@@ -413,7 +515,7 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
         {...inputProps}
         // Value
         value={inputValue}
-        onChange={onInternalChange}
+        onChange={format ? onFormatInput : onInternalChange}
         className={classNames.input}
         style={styles.input}
       />
