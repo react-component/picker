@@ -1,7 +1,8 @@
-import { createEvent, fireEvent, render } from '@testing-library/react';
+import { createEvent, fireEvent, render, renderHook } from '@testing-library/react';
 import { resetWarned } from '@rc-component/util';
 import React from 'react';
 import dayjs from 'dayjs';
+import useScrollTo from '../src/PickerPanel/TimePanel/TimePanelBody/useScrollTo';
 import { DayPicker, DayPickerPanel, getDay, openPicker, selectCell } from './util/commonUtil';
 
 describe('Picker.Time', () => {
@@ -113,6 +114,41 @@ describe('Picker.Time', () => {
     // Meridiem
     fireEvent.mouseEnter(getColCell(4, 1));
     expect(container.querySelector('input')).toHaveValue('1990-09-03 01:02:03.000 AM');
+  });
+
+  it.each([
+    { reason: 'rounding down', start: 458, readBack: 458 },
+    { reason: 'rounding up', start: 462, readBack: 462 },
+    { reason: 'clamping', start: 435, readBack: 435 },
+    // Easing from 539 looks slightly closer than easing from 381 due to floating point error.
+    { reason: 'scrolling equally far past the target', start: 381, readBack: 539 },
+    { reason: 'scrolling farther past the target', start: 381, readBack: 540 },
+  ])('stops scrolling after $reason without writing again', ({ start, readBack }) => {
+    const ul = document.createElement('ul');
+    ul.innerHTML = '<li></li><li data-value="23"></li>';
+    Object.defineProperty(ul, 'offsetParent', { value: document.body });
+    Object.defineProperty(ul.lastElementChild, 'offsetTop', { value: 460 });
+    const { result } = renderHook(() => useScrollTo({ current: ul }, 23));
+    const [syncScroll, , isScrolling] = result.current;
+
+    ul.scrollTop = start;
+    syncScroll();
+    expect(isScrolling()).toBe(true);
+    expect(ul.scrollTop).toBeCloseTo(start + (460 - start) / 3);
+
+    // Simulate the position reported by the browser on the next frame.
+    ul.scrollTop = readBack;
+    const write = jest.spyOn(ul, 'scrollTop', 'set');
+    jest.advanceTimersToNextFrame();
+    expect(write).not.toHaveBeenCalled();
+    expect(isScrolling()).toBe(false);
+    expect(jest.getTimerCount()).toBe(0);
+
+    ul.scrollTop = 0;
+    syncScroll();
+    jest.advanceTimersByTime(500);
+    expect(ul.scrollTop).toBe(460);
+    expect(isScrolling()).toBe(false);
   });
 
   describe('TimeColumn focus', () => {
