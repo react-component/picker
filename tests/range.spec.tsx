@@ -289,6 +289,138 @@ describe('Picker.Range', () => {
     expect(isOpen()).toBeFalsy();
   });
 
+  it.each([0, 1])('clears input %i when the other committed date becomes disabled', (index) => {
+    const initial: [Dayjs, Dayjs] = [getDay('1990-09-11'), getDay('1990-09-23')];
+    const retained = initial[1 - index];
+    const onChange = jest.fn();
+    const onClear = jest.fn();
+    const onOpenChange = jest.fn();
+
+    function Controlled({ locked = false, version = 0 }) {
+      const [value, setValue] = React.useState(initial);
+      return (
+        <DayRangePicker
+          key={version}
+          value={value}
+          allowEmpty={[index === 0, index === 1]}
+          disabledDate={(date) => locked && date.isSame(retained, 'day')}
+          onChange={(dates, texts) => {
+            onChange(dates, texts);
+            setValue(dates);
+          }}
+          onClear={onClear}
+          onOpenChange={onOpenChange}
+        />
+      );
+    }
+
+    const { container, rerender } = render(<Controlled />);
+    rerender(<Controlled locked />);
+    openPicker(container, index);
+    inputValue('', index);
+    expect(isOpen()).toBeFalsy();
+    closePicker(container, index);
+    expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
+    expect(onClear).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const texts: [string, string] = index === 0 ? ['', '1990-09-23'] : ['1990-09-11', ''];
+    expect(onChange).toHaveBeenCalledWith(index === 0 ? [null, retained] : [retained, null], texts);
+    expect(onChange.mock.calls[0][0][1 - index]).toBe(retained);
+    rerender(<Controlled locked version={1} />);
+    matchValues(container, ...texts);
+  });
+
+  it('discards a pending start date when clearing the end', () => {
+    const start = getDay('1990-09-11');
+    const onChange = jest.fn();
+    const { container } = render(
+      <DayRangePicker
+        defaultValue={[start, getDay('1990-09-23')]}
+        allowEmpty={[false, true]}
+        onChange={onChange}
+      />,
+    );
+
+    openPicker(container);
+    inputValue('1990-09-15');
+    openPicker(container, 1);
+    matchValues(container, '1990-09-15', '1990-09-23');
+    expect(onChange).not.toHaveBeenCalled();
+    inputValue('', 1);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith([start, null], ['1990-09-11', '']);
+    matchValues(container, '1990-09-11', '');
+  });
+
+  it('clears a masked input once and keeps the disabled endpoint', async () => {
+    const end = getDay('1990-09-23');
+    const onChange = jest.fn();
+    const onClear = jest.fn();
+    const { container } = render(
+      <DayRangePicker
+        defaultValue={[getDay('1990-09-11'), end]}
+        format={{ format: 'YYYY-MM-DD', type: 'mask' }}
+        disabled={[false, true]}
+        allowEmpty={[true, false]}
+        onChange={onChange}
+        onClear={onClear}
+      />,
+    );
+
+    const input = container.querySelector('input');
+    triggerFocus(input);
+    fireEvent.keyDown(input, { key: 'a', ctrlKey: true });
+    await waitFakeTimer(16, 2);
+    expect(fireEvent.keyDown(input, { key: 'Backspace' })).toBe(false);
+    expect(isOpen()).toBeFalsy();
+    closePicker(container);
+    inputValue('');
+    expect(onClear).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith([null, end], ['', '1990-09-23']);
+    matchValues(container, '', '1990-09-23');
+  });
+
+  it('still validates a new disabled date in a partial preset', () => {
+    const onChange = jest.fn();
+    const onClear = jest.fn();
+    const { container } = render(
+      <DayRangePicker
+        allowEmpty={[true, false]}
+        presets={[{ label: 'Invalid end', value: [null, getDay('1990-09-15')] }]}
+        disabledDate={(date) => date.date() === 15}
+        onChange={onChange}
+        onClear={onClear}
+      />,
+    );
+
+    openPicker(container);
+    fireEvent.click(document.querySelector('.rc-picker-presets li'));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onClear).not.toHaveBeenCalled();
+    expect(isOpen()).toBeTruthy();
+  });
+
+  it('ignores manual clearing of a disabled input', () => {
+    const onChange = jest.fn();
+    const onClear = jest.fn();
+    const { container } = render(
+      <DayRangePicker
+        defaultValue={[getDay('1990-09-11'), getDay('1990-09-23')]}
+        disabled={[true, false]}
+        allowEmpty
+        onChange={onChange}
+        onClear={onClear}
+      />,
+    );
+
+    openPicker(container, 1);
+    inputValue('', 0);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onClear).not.toHaveBeenCalled();
+    expect(isOpen()).toBeTruthy();
+  });
+
   it.each([
     [0, 1],
     [1, 0],
