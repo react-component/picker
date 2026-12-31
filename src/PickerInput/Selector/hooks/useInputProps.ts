@@ -179,7 +179,12 @@ export default function useInputProps<DateType extends object = any>(
       onSubmit,
 
       // Get validate text value
-      onChange: (text: string) => {
+      onChange: (text: string, isComposing?: boolean) => {
+        if (!text && isComposing) {
+          onInvalid(false, index);
+          return;
+        }
+
         onInputChange();
 
         const parsed = validateFormat(text);

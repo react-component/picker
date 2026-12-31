@@ -344,6 +344,67 @@ describe('Picker.Basic', () => {
       expect(isOpen()).toBeFalsy();
     });
 
+    it('clears once when a custom input forwards only the target', () => {
+      const CustomInput = React.forwardRef<
+        HTMLInputElement,
+        { onChange: (event: { target: HTMLInputElement }) => void }
+      >(({ onChange, ...props }, ref) => (
+        <input {...props} ref={ref} onChange={({ target }) => onChange({ target })} />
+      ));
+      const onClear = jest.fn();
+      const onChange = jest.fn();
+      const { container } = render(
+        <DayPicker
+          defaultValue={getDay('2000-11-11')}
+          components={{ input: CustomInput }}
+          onClear={onClear}
+          onChange={onChange}
+        />,
+      );
+      const input = container.querySelector('input');
+      openPicker(container);
+      input.select();
+      fireEvent.input(input, { target: { value: '' } });
+
+      expect(input).toHaveValue('');
+      expect(onClear).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith(null, null);
+    });
+
+    it.each(['2000-11-11', ''])('keeps "%s" on IME cancellation', (value) => {
+      const onClear = jest.fn();
+      const onCalendarChange = jest.fn();
+      const onChange = jest.fn();
+      const { container } = render(
+        <DayPicker
+          defaultValue={value ? getDay(value) : null}
+          onClear={onClear}
+          onCalendarChange={onCalendarChange}
+          onChange={onChange}
+        />,
+      );
+      const input = container.querySelector('input');
+      openPicker(container);
+      input.select();
+      fireEvent.input(input, { target: { value: 'ㄅ' }, isComposing: true });
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      fireEvent.input(input, { target: { value: '' }, isComposing: true });
+
+      expect(onClear).not.toHaveBeenCalled();
+      expect(input).toHaveValue('');
+      expect(input).not.toHaveAttribute('aria-invalid', 'true');
+      closePicker(container);
+      expect(input).toHaveValue(value);
+      expect(onCalendarChange).not.toHaveBeenCalled();
+      expect(onChange).not.toHaveBeenCalled();
+
+      openPicker(container);
+      fireEvent.input(input, { target: { value: '2000-11-12' } });
+      keyDown(KeyCode.ENTER);
+      expect(onChange).toHaveBeenCalledWith(expect.anything(), '2000-11-12');
+    });
+
     [true, false, { clearIcon: 0 }].forEach((allowClear) => {
       it(`clears invalid mask text without a selected value: ${JSON.stringify(allowClear)}`, async () => {
         const onClear = jest.fn();
@@ -487,6 +548,28 @@ describe('Picker.Basic', () => {
         fireEvent.keyDown(input, { key: 'Backspace' });
         expect(input).toHaveValue('2000-11-11');
         expect(onClear).not.toHaveBeenCalled();
+      });
+
+      it('keeps the masked date on IME cancellation', async () => {
+        const onCalendarChange = jest.fn();
+        const { input, onClear, onChange } = setup({ onCalendarChange });
+        input.select();
+        fireEvent.input(input, { target: { value: 'ㄅ' }, isComposing: true });
+        fireEvent.input(input, { target: { value: '' }, isComposing: true });
+
+        expect(onClear).not.toHaveBeenCalled();
+        expect(input).toHaveValue('2000-11-11');
+        expect(input).not.toHaveAttribute('aria-invalid', 'true');
+        triggerBlur(input);
+        await waitFakeTimer();
+        expect(input).toHaveValue('2000-11-11');
+        expect(onCalendarChange).not.toHaveBeenCalled();
+        expect(onChange).not.toHaveBeenCalled();
+
+        triggerFocus(input);
+        fireEvent.keyDown(input, { key: 'ArrowUp' });
+        keyDown(KeyCode.ENTER);
+        expect(onChange).toHaveBeenCalledWith(expect.anything(), '2001-11-11');
       });
 
       it('ignores composing and cancelled deletion', () => {

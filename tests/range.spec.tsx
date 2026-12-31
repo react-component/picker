@@ -267,6 +267,45 @@ describe('Picker.Range', () => {
     expect(isOpen()).toBeFalsy();
   });
 
+  it.each([0, 1])('keeps both dates on IME cancellation in input %i', (index) => {
+    const onClear = jest.fn();
+    const onCalendarChange = jest.fn();
+    const onChange = jest.fn();
+    const { container } = render(
+      <DayRangePicker
+        defaultValue={[getDay('1990-09-11'), getDay('1990-09-23')]}
+        allowEmpty={index === 1 ? [false, true] : undefined}
+        onClear={onClear}
+        onCalendarChange={onCalendarChange}
+        onChange={onChange}
+      />,
+    );
+    const inputs = container.querySelectorAll('input');
+    const input = inputs[index];
+    openPicker(container, index);
+    input.select();
+    fireEvent.input(input, { target: { value: 'ㄅ' }, isComposing: true });
+    fireEvent.input(input, { target: { value: '' }, isComposing: true });
+
+    expect(onClear).not.toHaveBeenCalled();
+    expect(input).toHaveValue('');
+    expect(input).not.toHaveAttribute('aria-invalid', 'true');
+    expect(inputs[1 - index]).toHaveValue(index === 0 ? '1990-09-23' : '1990-09-11');
+    closePicker(container, index);
+    matchValues(container, '1990-09-11', '1990-09-23');
+    expect(onCalendarChange).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
+
+    openPicker(container, index);
+    inputValue('1990-09-15', index);
+    keyDown(container, index, KeyCode.ENTER);
+    keyDown(container, 1 - index, KeyCode.ENTER);
+    expect(onChange).toHaveBeenCalledWith(
+      expect.anything(),
+      index === 0 ? ['1990-09-15', '1990-09-23'] : ['1990-09-11', '1990-09-15'],
+    );
+  });
+
   it('keeps the other range value when the cleared field allows empty', () => {
     const onChange = jest.fn();
     const onClear = jest.fn();

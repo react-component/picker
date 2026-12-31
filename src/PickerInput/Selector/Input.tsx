@@ -33,7 +33,7 @@ export interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElem
   showActiveCls?: boolean;
   suffix?: React.ReactNode;
   value?: string;
-  onChange: (value: string) => void;
+  onChange: (value: string, isComposing?: boolean) => void;
   onSubmit: VoidFunction;
   /** Meaning current is from the hover cell getting the placeholder text */
   helped?: boolean;
@@ -162,10 +162,15 @@ const Input = React.forwardRef<InputRef, InputProps>((props, ref) => {
   const onInternalChange: React.ChangeEventHandler<HTMLInputElement> = (event) => {
     const text = event.target.value;
 
-    // Empty text is a valid clear action when the picker is clearable.
-    // Handle it before the mask logic, which normally ignores invalid text.
+    // Cancelling IME composition can produce an empty input before compositionend.
     if (clearable && !text) {
-      clearInput();
+      const isComposing = (event.nativeEvent as InputEvent | undefined)?.isComposing === true;
+      if (!isComposing) {
+        clearInput();
+      } else if (!format) {
+        setInputValue('');
+        onChange('', true);
+      }
       return;
     }
 
