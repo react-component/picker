@@ -52,18 +52,16 @@ export default function useScrollTo(
           return;
         }
 
-        const nextTop = currentTop + (targetTop - currentTop) * SPEED_PTG;
-        const dist = Math.abs(targetTop - nextTop);
-
-        // Break if dist get larger, which means user is scrolling
-        if (scrollDistRef.current !== null && scrollDistRef.current < dist) {
+        // Rounding, clamping or user scrolling can prevent the actual position from advancing.
+        const remaining = Math.abs(targetTop - currentTop);
+        if (scrollDistRef.current !== null && scrollDistRef.current <= remaining) {
           stopScroll();
           return;
         }
-        scrollDistRef.current = dist;
+        scrollDistRef.current = remaining;
 
-        // Stop when dist is less than 1
-        if (dist <= 1) {
+        const nextTop = currentTop + (targetTop - currentTop) * SPEED_PTG;
+        if (Math.abs(targetTop - nextTop) <= 1) {
           ul.scrollTop = targetTop;
           stopScroll();
           return;
