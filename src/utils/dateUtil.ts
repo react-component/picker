@@ -136,10 +136,8 @@ export function isSameWeek<DateType>(
     const weekStartDate1 = generateConfig.locale.getWeekFirstDate(locale, date1);
     const weekStartDate2 = generateConfig.locale.getWeekFirstDate(locale, date2);
 
-    return (
-      isSameYear(generateConfig, weekStartDate1, weekStartDate2) &&
-      generateConfig.locale.getWeek(locale, date1) === generateConfig.locale.getWeek(locale, date2)
-    );
+    // Week 1 can start twice in a calendar year, in January and again in December.
+    return isSameDate(generateConfig, weekStartDate1, weekStartDate2);
   });
 }
 
