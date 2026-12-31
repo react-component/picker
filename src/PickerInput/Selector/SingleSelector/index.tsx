@@ -1,4 +1,5 @@
 import { clsx } from 'clsx';
+import { isReactRenderable } from '@rc-component/util';
 import * as React from 'react';
 import type { InternalMode, PickerRef, SelectorProps } from '../../../interface';
 import { isSame } from '../../../utils/dateUtil';
@@ -44,8 +45,8 @@ function SingleSelector<DateType extends object = any>(
     open,
 
     prefix,
-    clearIcon,
-    suffixIcon,
+    clearConfig,
+    suffix,
     activeHelp,
     allHelp,
 
@@ -159,7 +160,11 @@ function SingleSelector<DateType extends object = any>(
   );
 
   // ======================== Clear =========================
-  const showClear = !!(clearIcon && value.length && !disabled);
+  const showClear =
+    !clearConfig.disabled &&
+    isReactRenderable(clearConfig.clearIcon) &&
+    Boolean(value.length) &&
+    !disabled;
 
   // ======================= Multiple =======================
   const selectorNode = multiple ? (
@@ -183,8 +188,15 @@ function SingleSelector<DateType extends object = any>(
         autoFocus={autoFocus}
         tabIndex={tabIndex}
       />
-      <Icon icon={suffixIcon} />
-      {showClear && <ClearIcon icon={clearIcon} onClear={onClear} />}
+      <Icon icon={suffix} />
+      {showClear && (
+        <ClearIcon
+          icon={clearConfig.clearIcon}
+          tabIndex={clearConfig.tabIndex}
+          label={clearConfig.label}
+          onClear={onClear}
+        />
+      )}
     </>
   ) : (
     <Input
@@ -192,8 +204,17 @@ function SingleSelector<DateType extends object = any>(
       {...getInputProps()}
       autoFocus={autoFocus}
       tabIndex={tabIndex}
-      suffixIcon={suffixIcon}
-      clearIcon={showClear && <ClearIcon icon={clearIcon} onClear={onClear} />}
+      suffix={suffix}
+      clearIcon={
+        showClear && (
+          <ClearIcon
+            icon={clearConfig.clearIcon}
+            tabIndex={clearConfig.tabIndex}
+            label={clearConfig.label}
+            onClear={onClear}
+          />
+        )
+      }
       showActiveCls={false}
     />
   );
@@ -226,7 +247,7 @@ function SingleSelector<DateType extends object = any>(
         onMouseDown?.(e);
       }}
     >
-      {prefix && (
+      {isReactRenderable(prefix) && (
         <div className={clsx(`${prefixCls}-prefix`, classNames.prefix)} style={styles.prefix}>
           {prefix}
         </div>

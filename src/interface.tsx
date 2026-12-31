@@ -1,3 +1,4 @@
+import type { AllowClearConfig } from '@rc-component/util';
 import type { AlignType, BuildInPlacements } from '@rc-component/trigger';
 import type { GenerateConfig } from './generate';
 
@@ -71,6 +72,11 @@ export type Locale = {
   monthSelect: string;
   yearSelect: string;
   decadeSelect: string;
+  hourSelect?: string;
+  minuteSelect?: string;
+  secondSelect?: string;
+  millisecondSelect?: string;
+  meridiemSelect?: string;
 
   previousYear: string;
   nextYear: string;
@@ -275,7 +281,10 @@ export interface SharedPanelProps<DateType extends object = any> {
 
 export type Components<DateType extends object = any> = Partial<
   Record<InternalMode, React.ComponentType<SharedPanelProps<DateType>>> & {
+    /** @deprecated Please use `okButton` instead. Fallback when set. */
     button?: React.ComponentType<any> | string;
+    nowButton?: React.ComponentType<any> | string;
+    okButton?: React.ComponentType<any> | string;
     input?: React.ComponentType<any> | string;
   }
 >;
@@ -316,13 +325,7 @@ export type SemanticName = 'root' | 'prefix' | 'input' | 'suffix';
 export type PreviewValueType = 'hover';
 
 export type PanelSemanticName =
-  | 'root'
-  | 'header'
-  | 'body'
-  | 'content'
-  | 'item'
-  | 'footer'
-  | 'container';
+  'root' | 'header' | 'body' | 'content' | 'item' | 'footer' | 'container';
 
 export interface SharedPickerProps<DateType extends object = any>
   extends
@@ -374,12 +377,10 @@ export interface SharedPickerProps<DateType extends object = any>
 
   // Icons
   prefix?: React.ReactNode;
+  suffix?: React.ReactNode;
+  /** @deprecated Please use `suffix` instead. */
   suffixIcon?: React.ReactNode;
-  allowClear?:
-    | boolean
-    | {
-        clearIcon?: React.ReactNode;
-      };
+  allowClear?: boolean | AllowClearConfig;
   onClear?: VoidFunction;
 
   /** @deprecated Please use `allowClear.clearIcon` instead */
@@ -497,7 +498,9 @@ export interface SelectorProps<DateType = any> extends SharedHTMLAttrs {
   picker: PickerMode;
 
   prefix?: React.ReactNode;
-  clearIcon?: React.ReactNode;
+  clearConfig: AllowClearConfig;
+  suffix?: React.ReactNode;
+  /** @deprecated Please use `suffix` instead. */
   suffixIcon?: React.ReactNode;
   className?: string;
   style?: React.CSSProperties;
