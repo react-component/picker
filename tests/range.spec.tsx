@@ -289,6 +289,44 @@ describe('Picker.Range', () => {
     expect(isOpen()).toBeFalsy();
   });
 
+  it.each([
+    [0, 1],
+    [1, 0],
+  ])('returns null when manually clearing input %i then %i with allowEmpty', (first, second) => {
+    const onChange = jest.fn();
+    const onClear = jest.fn();
+    const start = getDay('1990-09-11');
+    const end = getDay('1990-09-23');
+    const { container } = render(
+      <DayRangePicker
+        defaultValue={[start, end]}
+        allowEmpty={[true, true]}
+        onChange={onChange}
+        onClear={onClear}
+      />,
+    );
+
+    openPicker(container, first);
+    expect(onClear).not.toHaveBeenCalled();
+    inputValue('', first);
+    expect(onChange).toHaveBeenCalledWith(
+      first === 0 ? [null, end] : [start, null],
+      first === 0 ? ['', '1990-09-23'] : ['1990-09-11', ''],
+    );
+    expect(onClear).toHaveBeenCalledTimes(1);
+
+    openPicker(container, second);
+    expect(onClear).toHaveBeenCalledTimes(1);
+    inputValue('', second);
+    expect(onChange).toHaveBeenLastCalledWith(null, null);
+    expect(onClear).toHaveBeenCalledTimes(2);
+
+    closePicker(container, second);
+    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(onClear).toHaveBeenCalledTimes(2);
+    matchValues(container, '', '');
+  });
+
   describe('disabled', () => {
     it('should no panel open with disabled', () => {
       const { baseElement } = render(<DayRangePicker disabled />);

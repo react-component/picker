@@ -682,7 +682,8 @@ function RangePicker<DateType extends object = any>(
   const onSelectorChange = (date: DateType | null, index: number) => {
     if (!date) {
       resetRangeValueChange();
-      triggerSubmitChange(allowEmpty[index] ? fillCalendarValue(null, index) : null);
+      const nextValues = allowEmpty[index] ? fillCalendarValue(null, index) : null;
+      triggerSubmitChange(nextValues?.some(Boolean) ? nextValues : null);
       triggerOpen(false, { force: true });
       onClear?.();
       return;
