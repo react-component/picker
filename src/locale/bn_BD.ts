@@ -26,6 +26,11 @@ const locale: Locale = {
   nextDecade: 'পরের দশক',
   previousCentury: 'গত শতাব্দী',
   nextCentury: 'পরের শতাব্দী',
+  hourSelect: 'ঘণ্টা নির্বাচন করুন',
+  minuteSelect: 'মিনিট নির্বাচন করুন',
+  secondSelect: 'সেকেন্ড নির্বাচন করুন',
+  millisecondSelect: 'মিলিসেকেন্ড নির্বাচন করুন',
+  meridiemSelect: 'সকাল/বিকাল নির্বাচন করুন',
 };
 
 export default locale;
