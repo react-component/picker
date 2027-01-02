@@ -2,6 +2,7 @@ import { createEvent, fireEvent, render } from '@testing-library/react';
 import { resetWarned } from '@rc-component/util';
 import React from 'react';
 import dayjs from 'dayjs';
+import jaJP from '../src/locale/ja_JP';
 import { DayPicker, DayPickerPanel, getDay, openPicker, selectCell } from './util/commonUtil';
 
 describe('Picker.Time', () => {
@@ -13,6 +14,20 @@ describe('Picker.Time', () => {
   afterEach(() => {
     jest.clearAllTimers();
     jest.useRealTimers();
+  });
+
+  it('labels the time columns in Japanese', () => {
+    const { getAllByRole } = render(
+      <DayPickerPanel picker="time" locale={jaJP} use12Hours showMillisecond />,
+    );
+
+    expect(getAllByRole('listbox').map((column) => column.getAttribute('aria-label'))).toEqual([
+      '時を選択',
+      '分を選択',
+      '秒を選択',
+      'ミリ秒を選択',
+      '午前・午後を選択',
+    ]);
   });
 
   it('show columns for one of it is false', async () => {
